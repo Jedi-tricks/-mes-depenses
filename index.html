@@ -1,0 +1,180 @@
+<!doctype html>
+<!-- =====================================================================
+     index.html — la STRUCTURE de l'app (les blocs et les boutons).
+     L'apparence est dans style.css, le comportement dans app.js.
+     ===================================================================== -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mes dépenses</title>
+  <meta name="description" content="Noter ses dépenses du quotidien en les dictant.">
+  <meta name="theme-color" content="#14463A">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icone-192.png">
+  <link rel="apple-touch-icon" href="icons/icone-192.png">
+  <link rel="preload" href="fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Bandeau vert à motif wax, en haut -->
+  <header class="bandeau">
+    <div class="bandeau-haut">
+      <h1>Mes dépenses</h1>
+      <button id="bouton-aide" class="bouton-aide" type="button" aria-label="Revoir le guide">?</button>
+    </div>
+    <p id="date-du-jour" class="date"></p>
+    <p id="bandeau-libelle" class="bandeau-libelle">Dépensé aujourd'hui</p>
+    <p id="bandeau-total" class="bandeau-total">0 F</p>
+  </header>
+
+  <main>
+    <!-- ============ Écran 1 : Aujourd'hui ============ -->
+    <section id="ecran-jour" class="ecran">
+
+      <!-- Proposition d'installation (n'apparaît que si le téléphone le permet) -->
+      <div id="installer" class="carte installer" hidden>
+        <p><strong>Installe l'app</strong> sur ton écran d'accueil pour l'ouvrir en un geste et protéger tes dépenses.</p>
+        <button id="bouton-installer" class="bouton bouton-secondaire petit" type="button">Installer</button>
+      </div>
+
+      <!-- Zone de saisie : un gros bouton micro. Elle touche, elle parle, c'est enregistré. -->
+      <div id="zone-saisie" class="carte saisie">
+        <p id="saisie-titre" class="saisie-titre">Qu'as-tu payé ?</p>
+        <!-- Pendant l'essai guidé, une consigne s'affiche ici -->
+        <p id="consigne-essai" class="consigne-essai" hidden></p>
+
+        <div id="mode-voix" class="mode-voix">
+          <button id="bouton-micro" class="micro" type="button" aria-label="Touche pour parler">
+            <span class="onde onde-1"></span><span class="onde onde-2"></span><span class="onde onde-3"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+          </button>
+          <p id="micro-etat" class="micro-etat">Touche le micro et dis ta dépense</p>
+          <p id="transcription" class="transcription" hidden></p>
+          <button id="lien-ecrire" class="lien" type="button"><span aria-hidden="true">⌨</span> Écrire plutôt</button>
+        </div>
+
+        <!-- Plan B : écrire au clavier (marché bruyant, pas de connexion…) -->
+        <form id="formulaire" class="mode-texte" autocomplete="off" hidden>
+          <p id="message-texte" class="astuce"></p>
+          <textarea id="texte" rows="3" placeholder="Ex : garba deux mille cinq cent en liquide"
+                    enterkeyhint="done" spellcheck="false" aria-label="Ta dépense"></textarea>
+          <button id="bouton-enregistrer" class="bouton bouton-principal" type="submit">Enregistrer</button>
+          <button id="lien-parler" class="lien" type="button"><span aria-hidden="true">🎤</span> Parler plutôt</button>
+        </form>
+      </div>
+
+      <!-- Rappel doux : envoyer une copie de secours (après 7 jours sans copie) -->
+      <div id="rappel-copie" class="carte rappel" hidden>
+        <p id="rappel-texte"></p>
+        <div class="rappel-actions">
+          <button id="rappel-envoyer" class="bouton bouton-principal petit" type="button">Envoyer maintenant</button>
+          <button id="rappel-plus-tard" class="lien" type="button">Plus tard</button>
+        </div>
+      </div>
+
+      <!-- Carte de confirmation, affichée juste après l'enregistrement -->
+      <div id="confirmation" class="carte confirmation" hidden aria-live="polite"></div>
+
+      <div class="titre-liste">
+        <h2>Aujourd'hui</h2>
+        <span id="compte-jour" class="compte"></span>
+      </div>
+      <ul id="liste-jour" class="liste"></ul>
+      <p id="vide-jour" class="vide">Aucune dépense pour l'instant.<br>Ta première dépense du jour apparaîtra ici.</p>
+    </section>
+
+    <!-- ============ Écran 2 : Suivi ============ -->
+    <section id="ecran-suivi" class="ecran" hidden>
+      <div class="mois-nav">
+        <button id="mois-precedent" class="rond" type="button" aria-label="Mois précédent">‹</button>
+        <h2 id="mois-titre">Décembre 2026</h2>
+        <button id="mois-suivant" class="rond" type="button" aria-label="Mois suivant">›</button>
+      </div>
+
+      <div class="carte">
+        <h3>Par catégorie</h3>
+        <ul id="barres" class="barres"></ul>
+        <p id="vide-mois" class="vide" hidden>Aucune dépense ce mois-ci.</p>
+      </div>
+
+      <div class="carte">
+        <h3>Par moyen de paiement</h3>
+        <ul id="paiements" class="paiements"></ul>
+      </div>
+
+      <div class="carte">
+        <h3>Jour par jour</h3>
+        <ul id="jours" class="jours"></ul>
+      </div>
+
+      <div class="carte envoi">
+        <h3>Copie de secours</h3>
+        <p>Tes dépenses sont gardées sur ce téléphone. Envoie de temps en temps une copie à un proche de confiance : s'il arrive quelque chose au téléphone, rien ne sera perdu.</p>
+        <button id="bouton-envoyer" class="bouton bouton-secondaire" type="button">
+          <span aria-hidden="true">↗</span> <span id="libelle-envoyer">Envoyer une copie</span>
+        </button>
+        <button id="changer-proche" class="lien lien-centre" type="button" hidden>Changer de personne</button>
+        <p id="dernier-envoi" class="dernier-envoi"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barre d'onglets en bas -->
+  <nav class="onglets">
+    <button class="onglet actif" data-ecran="jour" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Aujourd'hui</button>
+    <button class="onglet" data-ecran="suivi" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V13M12 20V5M19 20v-9"/></svg>Suivi</button>
+  </nav>
+
+  <!-- Feuille qui monte du bas pour modifier / choisir -->
+  <div id="voile" class="voile" hidden></div>
+  <div id="feuille" class="feuille" role="dialog" aria-modal="true" hidden></div>
+
+  <!-- Accueil (onboarding) : affiché à la toute première ouverture, ou avec le bouton « ? » -->
+  <div id="accueil" class="accueil" hidden>
+    <div class="accueil-etape" data-etape="1">
+      <div class="accueil-motif" aria-hidden="true"></div>
+      <h2>Bienvenue&nbsp;!</h2>
+      <p>Ici, tu notes chaque dépense <strong>en la disant à voix haute</strong>, au moment où tu paies.</p>
+      <p>Tout reste <strong>sur ton téléphone</strong>.</p>
+      <label for="champ-prenom">Comment tu t'appelles&nbsp;? <span class="facultatif">(facultatif)</span></label>
+      <input id="champ-prenom" class="champ-texte" type="text" autocomplete="given-name" placeholder="Ton prénom">
+      <button class="bouton bouton-principal accueil-suivant" type="button">Continuer</button>
+    </div>
+    <div class="accueil-etape" data-etape="2" hidden>
+      <h2>Le micro</h2>
+      <p>Quand tu toucheras le micro la première fois, Chrome va te demander la permission. Touche <strong>Autoriser</strong>&nbsp;:</p>
+      <!-- Une imitation de la fenêtre de Chrome, pour qu'elle la reconnaisse -->
+      <div class="faux-dialogue" aria-hidden="true">
+        <p><span class="faux-icone">🎤</span> Autoriser le site à utiliser votre micro&nbsp;?</p>
+        <div class="faux-boutons"><span>Bloquer</span><span class="faux-autoriser">Autoriser</span></div>
+      </div>
+      <p class="petit-texte">Il faut internet pour la dictée. Sans internet, tu pourras écrire ta dépense.</p>
+      <button class="bouton bouton-principal accueil-suivant" type="button">J'ai compris</button>
+    </div>
+    <div class="accueil-etape" data-etape="3" hidden>
+      <h2>On essaie&nbsp;?</h2>
+      <p>Faisons une dépense <strong>pour de faux</strong>, juste pour t'entraîner. Elle ne sera pas gardée.</p>
+      <button id="commencer-essai" class="bouton bouton-principal" type="button">Faire l'essai</button>
+      <button id="passer-essai" class="lien lien-centre" type="button">Passer</button>
+    </div>
+  </div>
+
+  <!-- Bulle d'aide qui pointe vers un élément de l'écran -->
+  <div id="bulle" class="bulle" role="status" hidden>
+    <p id="bulle-texte"></p>
+    <button id="bulle-ok" class="bulle-ok" type="button">Compris</button>
+  </div>
+
+  <!-- Petit message temporaire -->
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="detection.js"></script>
+  <script src="stockage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

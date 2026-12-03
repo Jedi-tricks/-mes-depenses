@@ -1,0 +1,57 @@
+# Mes dépenses
+
+Application web installable (PWA) pour que la maman de David, 60 ans, à Abidjan, note chaque dépense du quotidien au moment où elle paie, en la dictant avec le micro de son clavier.
+
+## Pour qui, et sur quoi
+- Utilisatrice : à l'aise avec les apps grand public, sensible au design, mais pas technicienne.
+- Téléphone : **Samsung Galaxy A06 (Android)**, avec Chrome.
+- Le propriétaire du projet, David, n'est pas développeur et veut apprendre : expliquer en français simple ce qu'on fait et pourquoi.
+
+## Contraintes (à respecter absolument)
+- 100 % gratuit : pas de serveur, pas d'API payante, pas de compte.
+- Données stockées **sur le téléphone** (IndexedDB + `navigator.storage.persist()`), app utilisable **sans internet** (service worker).
+- Hébergement gratuit sur **GitHub Pages**.
+- Code simple : HTML, CSS, JavaScript **sans framework ni outil de build**. Commentaires en français.
+- Interface en français, tutoiement.
+
+## Fonctionnalités V1
+1. **Un gros bouton micro** (« toucher pour parler », choix de David le 2026-12-03) : un tap démarre l'écoute, le texte s'affiche en direct, l'écoute s'arrête toute seule au silence (ou 2e tap), puis la dépense est enregistrée directement avec un bouton « Annuler ». Reconnaissance vocale de Chrome (`webkitSpeechRecognition`, gratuite mais **nécessite internet**). Sans réseau ou sans dictée : bascule sur « Écrire plutôt » (champ texte + bouton Enregistrer). Pas de « maintenir appuyé » : trop fragile pour elle (relâchement trop tôt).
+   - Raccourci d'app (manifest `shortcuts`) : appui long sur l'icône → « Dicter une dépense » (`?dicter=1`, écoute dès l'ouverture). Un bouton dans le centre de contrôle Android est impossible sans app native.
+2. Détection automatique (`detection.js`) :
+   - le montant en FCFA, quel que soit le format : « 3000 », « 3 000 », « 3.000 », « 3000 F », « trois mille », « deux mille cinq cent francs ». « deux mille cinq » = 2 500 (façon de parler ivoirienne).
+   - la catégorie par mots-clés, avec du vocabulaire ivoirien. Catégories : Nourriture/marché, Maison, Transport, Crédit et data, Famille, Santé, Perso, Autre.
+   - le moyen de paiement : Liquide, Wave, Orange Money (« OM »), Carte, sinon « Non précisé ».
+   - la date et l'heure, automatiquement.
+3. Une confirmation (« ✓ Enregistré, c'est gardé sur ton téléphone ») avec montant, catégorie et paiement. Un tap sur une case permet de corriger. Une correction de catégorie est **apprise** : les mots de la phrase sont associés à la bonne catégorie (réglage `motsAppris`).
+4. La liste des dépenses du jour avec le total. Chaque dépense peut être modifiée ou supprimée (avec une double confirmation pour la suppression).
+5. Un écran **Suivi** : total du mois, barres par catégorie, répartition par moyen de paiement, liste jour par jour (on peut ouvrir un jour et modifier ses dépenses).
+6. **Accueil (onboarding)** à la première ouverture, rejouable avec le bouton « ? » : 1) bienvenue + prénom facultatif (« Qu'as-tu payé, Adjoua ? »), 2) préparation à la permission micro de Chrome (fausse fenêtre « Autoriser »), 3) essai guidé « pain deux cents en liquide » qui n'est **pas** enregistré. Puis des bulles d'aide une seule fois (correction, écran Suivi) et un rappel de copie après 7 jours sans copie. Pas de chatbot (API payante + internet).
+7. Un bouton **« Envoyer à [proche] »** (option B, choisie par David : l'app doit pouvoir servir à d'autres mamans). Au premier envoi, l'app demande le prénom du proche de confiance ; sinon le bouton dit « Envoyer une copie ». Ancienne description : dans l'écran Suivi : exporte *toutes* les dépenses en CSV (séparateur `;`, UTF-8 avec BOM pour Excel) et ouvre le menu de partage d'Android (WhatsApp). C'est la **copie de secours**.
+
+## Choix de design (direction « Wax élégant », choisie par David)
+- Couleurs : ivoire `#FBF6EC`, vert profond `#14463A`, jaune safran `#E9A92B`, terre `#B5452B` pour la suppression.
+- Polices : DM Serif Display (titres) et DM Sans (texte), incluses dans `fonts/` (licence OFL).
+- Bandeau vert avec un discret motif géométrique inspiré du wax et un liseré de pagne.
+- Un seul gros bouton principal par écran, textes de 18 px minimum, animations courtes.
+- Le bouton d'export ne s'appelle **pas** « Sauvegarder » : elle croirait devoir sauvegarder après chaque dépense, alors que tout est enregistré automatiquement.
+
+## Organisation des fichiers
+| Fichier | Rôle |
+|---|---|
+| `index.html` | Structure de la page |
+| `style.css` | Apparence |
+| `detection.js` | Comprendre la phrase (montant, catégorie, paiement) — testable seul |
+| `stockage.js` | Enregistrer sur le téléphone (IndexedDB) |
+| `app.js` | Relier le tout : écrans, boutons, export |
+| `sw.js` | Fonctionnement hors ligne. **Augmenter `VERSION` à chaque mise à jour.** |
+| `manifest.webmanifest`, `icons/` | Installation sur l'écran d'accueil |
+| `tests/` | `node tests/lancer.js` ou ouvrir `tests/index.html` |
+
+## Tester
+- Détection : `node tests/lancer.js` (toutes les phrases de `tests/cas.js` doivent passer). Pour ajouter un cas, ajouter une ligne dans `tests/cas.js`.
+- App : `python3 -m http.server` dans ce dossier, puis ouvrir `http://localhost:8000`.
+
+## Hors V1 (idées pour plus tard)
+- Une phrase = une seule dépense (« pain 500 et taxi 1000 » n'est pas découpé).
+- Pas de MTN MoMo / Moov Money dans les moyens de paiement.
+- Pas de rappel automatique pour envoyer la copie de secours (seulement « Dernière copie envoyée il y a X jours »).

@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Ouvre cette page dans un navigateur pour voir les tests de détection -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests de détection</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #FBF6EC; color: #1F2A26; }
+  h1 { font-size: 22px; } table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { padding: 6px 8px; border-bottom: 1px solid #E6DCC9; text-align: left; }
+  .ko { background: #F8DCD4; } #resume { font-weight: 700; font-size: 18px; }
+</style></head><body>
+<h1>Tests de la détection</h1><p id="resume"></p>
+<table><thead><tr><th></th><th>Phrase</th><th>Montant</th><th>Catégorie</th><th>Paiement</th></tr></thead><tbody id="t"></tbody></table>
+<script src="../detection.js"></script><script src="cas.js"></script>
+<script>
+  let ok = 0;
+  document.getElementById('t').innerHTML = CAS_DE_TEST.map(([phrase, m, c, p]) => {
+    const r = Detection.analyser(phrase, {});
+    const bon = r.montant === m && r.categorie === c && r.paiement === p; if (bon) ok++;
+    const cel = (v, a) => '<td>' + v + (v === a ? '' : ' <b>(attendu : ' + a + ')</b>') + '</td>';
+    return '<tr class="' + (bon ? '' : 'ko') + '"><td>' + (bon ? '✅' : '❌') + '</td><td>' + phrase + '</td>' +
+      cel(r.montant, m) + cel(r.categorie, c) + cel(r.paiement, p) + '</tr>';
+  }).join('');
+  document.getElementById('resume').textContent = ok + ' / ' + CAS_DE_TEST.length + ' tests réussis';
+</script></body></html>

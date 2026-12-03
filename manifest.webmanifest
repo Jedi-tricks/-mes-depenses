@@ -1,0 +1,45 @@
+{
+  "name": "Mes dépenses",
+  "short_name": "Mes dépenses",
+  "description": "Noter ses dépenses du quotidien en les dictant.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF6EC",
+  "theme_color": "#14463A",
+  "icons": [
+    {
+      "src": "icons/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icone-masque-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dicter une dépense",
+      "short_name": "Dicter",
+      "description": "Ouvre l'app et écoute tout de suite",
+      "url": "./?dicter=1",
+      "icons": [
+        {
+          "src": "icons/raccourci-micro-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

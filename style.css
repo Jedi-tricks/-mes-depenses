@@ -1,0 +1,367 @@
+/* =====================================================================
+   style.css — l'APPARENCE de l'app (direction « Wax élégant »)
+   Couleurs : ivoire, vert profond, jaune safran.
+   Polices  : DM Serif Display (titres), DM Sans (texte). Elles sont dans
+              le dossier fonts/ pour marcher sans internet.
+   ===================================================================== */
+
+@font-face { font-family: 'DM Sans'; font-weight: 400; font-display: swap; src: url(fonts/dm-sans-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-weight: 600; font-display: swap; src: url(fonts/dm-sans-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-weight: 700; font-display: swap; src: url(fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'DM Serif Display'; font-weight: 400; font-display: swap; src: url(fonts/dm-serif-display-latin-400-normal.woff2) format('woff2'); }
+
+/* Les couleurs, définies une seule fois ici et réutilisées partout */
+:root {
+  --ivoire: #FBF6EC;
+  --ivoire-fonce: #F3EADA;
+  --blanc: #FFFDF8;
+  --vert: #14463A;
+  --vert-clair: #1F5E4D;
+  --vert-pale: #E3EEE8;
+  --safran: #E9A92B;
+  --safran-pale: #FBEBC7;
+  --terre: #B5452B;
+  --texte: #1F2A26;
+  --texte-doux: #5E655F;
+  --bord: #E6DCC9;
+  --ombre: 0 1px 2px rgba(20, 70, 58, .06), 0 8px 24px rgba(20, 70, 58, .08);
+  --rayon: 22px;
+  --serif: 'DM Serif Display', Georgia, serif;
+  --sans: 'DM Sans', system-ui, sans-serif;
+  --ressort: cubic-bezier(.34, 1.4, .64, 1);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ivoire);
+  color: var(--texte);
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* ---------- Bandeau à motif wax ---------- */
+.bandeau {
+  position: relative;
+  color: var(--ivoire);
+  background-color: var(--vert);
+  /* Le motif : un petit carré dessiné en SVG, répété comme sur un pagne */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23E9A92B' stroke-width='1.6' opacity='.22'%3E%3Cpath d='M28 6 L50 28 L28 50 L6 28 Z'/%3E%3Ccircle cx='28' cy='28' r='7'/%3E%3Ccircle cx='0' cy='0' r='9'/%3E%3Ccircle cx='56' cy='0' r='9'/%3E%3Ccircle cx='0' cy='56' r='9'/%3E%3Ccircle cx='56' cy='56' r='9'/%3E%3C/g%3E%3Ccircle cx='28' cy='28' r='2.2' fill='%23E9A92B' opacity='.35'/%3E%3C/svg%3E");
+  padding: calc(18px + env(safe-area-inset-top)) 22px 30px;
+  border-radius: 0 0 32px 32px;
+  overflow: hidden;
+}
+.bandeau::after { /* liseré safran en bas, comme la bordure d'un pagne */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+  background: repeating-linear-gradient(90deg, var(--safran) 0 14px, transparent 14px 20px, var(--terre) 20px 26px, transparent 26px 32px);
+  opacity: .9;
+}
+.bandeau-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bouton-aide { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1.5px solid rgba(251, 246, 236, .5); background: rgba(255, 255, 255, .08); color: var(--ivoire); font-size: 20px; font-weight: 700; }
+.bandeau h1 { font-family: var(--serif); font-weight: 400; font-size: 26px; white-space: nowrap; margin: 0; letter-spacing: .2px; }
+.date { margin: 2px 0 0; font-size: 15px; opacity: .85; white-space: nowrap; }
+.date::first-letter { text-transform: uppercase; }
+.bandeau-libelle { margin: 14px 0 0; font-size: 16px; opacity: .85; }
+.bandeau-total {
+  margin: 2px 0 0; font-family: var(--serif); font-size: 46px; line-height: 1.1;
+  color: var(--safran); font-variant-numeric: tabular-nums;
+}
+.bandeau-total.saute { animation: saute .5s var(--ressort); }
+@keyframes saute { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+main { padding: 0 16px; max-width: 560px; margin: 0 auto; }
+.ecran { animation: apparait .3s ease both; }
+@keyframes apparait { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Cartes ---------- */
+.carte {
+  background: var(--blanc);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  padding: 18px;
+  margin-top: 16px;
+}
+.carte h3 { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--vert); }
+
+/* La carte de saisie remonte un peu sur le bandeau : effet « posé dessus » */
+.saisie { margin-top: -18px; position: relative; z-index: 1; }
+.saisie-titre { display: block; font-family: var(--serif); font-size: 24px; color: var(--vert); margin-bottom: 10px; }
+textarea {
+  width: 100%; min-height: 104px; resize: none;
+  font: inherit; font-size: 21px; line-height: 1.4; color: var(--texte);
+  background: var(--ivoire); border: 2px solid var(--bord); border-radius: 16px;
+  padding: 14px 16px; outline: none; transition: border-color .2s, background .2s;
+}
+textarea:focus { border-color: var(--vert-clair); background: #fff; }
+textarea::placeholder { color: #A39A8A; }
+.astuce { margin: 8px 2px 14px; font-size: 15px; color: var(--texte-doux); }
+
+/* ---------- Gros bouton micro ---------- */
+.saisie-titre { text-align: center; }
+.mode-voix { display: flex; flex-direction: column; align-items: center; padding: 8px 0 4px; }
+.micro {
+  position: relative; width: 132px; height: 132px; border-radius: 50%; border: 0;
+  background: radial-gradient(circle at 35% 30%, var(--vert-clair), var(--vert) 70%);
+  box-shadow: 0 12px 28px rgba(20, 70, 58, .35), inset 0 -4px 0 rgba(0, 0, 0, .18);
+  display: grid; place-items: center; margin: 22px 0 22px;
+  transition: transform .2s var(--ressort), background .3s;
+}
+.micro:active { transform: scale(.94); }
+.micro svg { position: relative; z-index: 2; width: 56px; height: 56px; fill: none; stroke: var(--safran); stroke-width: 2; stroke-linecap: round; }
+.micro svg rect { fill: var(--safran); stroke: none; }
+/* Les ondes : des cercles qui s'élargissent, comme le motif wax, pendant l'écoute */
+.onde { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--safran); opacity: 0; pointer-events: none; }
+.micro.ecoute { background: radial-gradient(circle at 35% 30%, #2A7A63, var(--vert) 70%); transform: scale(1.04); }
+.micro.ecoute .onde { animation: onde 2.1s ease-out infinite; }
+.micro.ecoute .onde-2 { animation-delay: .7s; }
+.micro.ecoute .onde-3 { animation-delay: 1.4s; }
+@keyframes onde { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
+.micro.reflechit svg { animation: respire 1s ease-in-out infinite; }
+@keyframes respire { 50% { opacity: .4; } }
+.micro.invite { animation: invite 1.6s ease-in-out infinite; }
+@keyframes invite { 50% { box-shadow: 0 0 0 14px rgba(233, 169, 43, .25), 0 12px 28px rgba(20, 70, 58, .35); } }
+.micro-etat { margin: 4px 0 0; font-size: 18px; font-weight: 600; color: var(--vert); text-align: center; min-height: 26px; }
+.transcription {
+  margin: 12px 0 0; padding: 12px 16px; width: 100%; border-radius: 16px; background: var(--ivoire);
+  border: 1px dashed var(--bord); font-size: 20px; text-align: center; color: var(--texte); min-height: 54px;
+}
+.transcription .provisoire { color: var(--texte-doux); }
+.lien {
+  margin-top: 14px; border: 0; background: none; color: var(--texte-doux); font-size: 16px; font-weight: 600;
+  padding: 10px 14px; border-radius: 12px; text-decoration: underline; text-underline-offset: 3px;
+}
+.mode-texte .lien { display: block; margin: 10px auto 0; }
+.mode-texte .astuce:empty { display: none; }
+.conf-annuler { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--terre); font-weight: 600; font-size: 16px; padding: 8px 12px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Boutons ---------- */
+.bouton {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 60px; border-radius: 18px; border: 0;
+  font-size: 20px; font-weight: 700; letter-spacing: .2px;
+  transition: transform .15s ease, box-shadow .2s, background .2s;
+}
+.bouton:active { transform: scale(.97); }
+.bouton-principal {
+  background: var(--vert); color: var(--ivoire);
+  box-shadow: 0 6px 16px rgba(20, 70, 58, .28), inset 0 -3px 0 rgba(0, 0, 0, .18);
+}
+.bouton-principal:disabled { opacity: .55; }
+.bouton-secondaire { background: transparent; color: var(--vert); border: 2px solid var(--vert); }
+.bouton.petit { min-height: 44px; width: auto; padding: 0 18px; font-size: 17px; }
+.bouton-danger { background: transparent; color: var(--terre); border: 2px solid transparent; font-weight: 600; }
+.bouton-danger.confirmer { background: var(--terre); color: #fff; }
+.rond {
+  width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--bord);
+  background: var(--blanc); font-size: 26px; line-height: 1; color: var(--vert);
+}
+.rond:disabled { opacity: .35; }
+
+.installer { display: flex; align-items: center; gap: 12px; background: var(--safran-pale); border-color: #F1D58F; margin-top: -18px; position: relative; z-index: 1; }
+.installer p { margin: 0; font-size: 16px; flex: 1; }
+.installer + .saisie { margin-top: 16px; }
+
+/* ---------- Confirmation ---------- */
+.confirmation {
+  background: var(--vert-pale); border-color: #C5DBCF;
+  animation: glisse .55s var(--ressort) both;
+}
+@keyframes glisse { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+.conf-entete { display: flex; align-items: center; gap: 12px; }
+.coche { width: 40px; height: 40px; flex: none; }
+.coche circle { fill: var(--vert); }
+.coche path { fill: none; stroke: var(--ivoire); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 24; stroke-dashoffset: 24; animation: trace .45s .2s ease forwards; }
+@keyframes trace { to { stroke-dashoffset: 0; } }
+.conf-titre { margin: 0; font-weight: 700; font-size: 20px; color: var(--vert); }
+.conf-sous { margin: 0; font-size: 15px; color: var(--texte-doux); }
+.conf-fermer { margin-left: auto; border: 0; background: none; font-size: 26px; color: var(--texte-doux); width: 44px; height: 44px; }
+.puces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.puce {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  background: var(--blanc); border: 1px solid var(--bord); border-radius: 16px;
+  padding: 10px 14px; text-align: left; min-height: 64px;
+  transition: transform .15s, border-color .2s;
+}
+.puce:active { transform: scale(.97); }
+.puce small { font-size: 13px; color: var(--texte-doux); }
+.puce strong { font-size: 17px; line-height: 1.25; overflow-wrap: break-word; }
+.puce.montant { grid-column: 1 / -1; }
+.puce.montant strong { font-family: var(--serif); font-weight: 400; font-size: 30px; color: var(--vert); }
+.puce .crayon { font-size: 13px; color: var(--vert-clair); }
+.conf-aide { margin: 12px 2px 0; font-size: 14px; color: var(--texte-doux); }
+
+/* ---------- Liste des dépenses ---------- */
+.titre-liste { display: flex; align-items: baseline; justify-content: space-between; margin: 28px 4px 8px; }
+.titre-liste h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 24px; color: var(--vert); }
+.compte { font-size: 15px; color: var(--texte-doux); }
+.liste { list-style: none; margin: 0; padding: 0; }
+.ligne {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  background: var(--blanc); border: 1px solid var(--bord); border-radius: 18px;
+  padding: 12px 14px; margin-bottom: 10px; text-align: left;
+  transition: transform .15s;
+}
+.ligne:active { transform: scale(.98); }
+.ligne.nouvelle { animation: glisse .5s var(--ressort) both; }
+.pastille {
+  width: 46px; height: 46px; flex: none; border-radius: 14px;
+  display: grid; place-items: center; font-size: 22px;
+}
+.ligne-milieu { flex: 1; min-width: 0; }
+.ligne-texte { margin: 0; font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ligne-infos { margin: 0; font-size: 14px; color: var(--texte-doux); }
+.ligne-montant { font-weight: 700; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vide { text-align: center; color: var(--texte-doux); font-size: 16px; padding: 20px 8px; margin: 0; }
+
+/* ---------- Suivi ---------- */
+.mois-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+.mois-nav h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 24px; color: var(--vert); text-transform: capitalize; }
+.barres, .paiements, .jours { list-style: none; margin: 0; padding: 0; }
+.barre { margin-bottom: 14px; }
+.barre-haut { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; margin-bottom: 6px; }
+.barre-haut strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barre-fond { height: 12px; border-radius: 99px; background: var(--ivoire-fonce); overflow: hidden; }
+.barre-plein { height: 100%; border-radius: 99px; width: 0; transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+.paiement { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--bord); font-size: 16px; }
+.paiement:last-child { border-bottom: 0; }
+.jour {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  padding: 12px 4px; border: 0; border-bottom: 1px solid var(--bord); background: none; text-align: left; font-size: 17px;
+}
+.jour:last-child { border-bottom: 0; }
+.jour .nom-jour::first-letter { text-transform: uppercase; }
+.jour .nom-jour { display: inline-block; }
+.jour small { color: var(--texte-doux); font-size: 14px; margin-left: 6px; }
+.envoi p { margin: 0 0 14px; font-size: 16px; color: var(--texte-doux); }
+.dernier-envoi { margin: 10px 0 0 !important; text-align: center; font-size: 14px !important; }
+
+/* ---------- Onglets en bas ---------- */
+.onglets {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; gap: 8px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(251, 246, 236, .94); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--bord);
+}
+.onglet {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  border: 0; background: none; padding: 8px; border-radius: 16px;
+  font-size: 15px; font-weight: 600; color: var(--texte-doux); transition: background .2s, color .2s;
+}
+.onglet svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.onglet.actif { background: var(--vert-pale); color: var(--vert); }
+
+/* ---------- Feuille du bas ---------- */
+.voile { position: fixed; inset: 0; background: rgba(20, 30, 26, .45); z-index: 10; animation: fondu .2s ease both; }
+@keyframes fondu { from { opacity: 0; } }
+.feuille {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 11;
+  max-height: 88vh; overflow-y: auto;
+  background: var(--ivoire); border-radius: 28px 28px 0 0;
+  padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
+  animation: monte .35s cubic-bezier(.2, .9, .3, 1) both;
+  max-width: 560px; margin: 0 auto;
+}
+@keyframes monte { from { transform: translateY(100%); } }
+.feuille-fermer {
+  position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: var(--ivoire-fonce); font-size: 26px; line-height: 1; color: var(--texte-doux);
+}
+.poignee { width: 44px; height: 5px; border-radius: 9px; background: var(--bord); margin: 0 auto 14px; }
+.feuille h3 { margin: 0 52px 4px 0; font-family: var(--serif); font-weight: 400; font-size: 26px; color: var(--vert); }
+.feuille .sous { margin: 0 0 16px; color: var(--texte-doux); font-size: 16px; }
+.feuille label { display: block; font-weight: 600; font-size: 15px; margin: 16px 0 8px; color: var(--texte-doux); }
+.champ-montant {
+  width: 100%; font: inherit; font-family: var(--serif); font-size: 34px; color: var(--vert);
+  padding: 10px 16px; border: 2px solid var(--bord); border-radius: 16px; background: #fff; outline: none;
+}
+.champ-montant:focus { border-color: var(--vert-clair); }
+.feuille textarea { min-height: 80px; font-size: 18px; }
+.choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choix button {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px;
+  border-radius: 16px; border: 2px solid var(--bord); background: var(--blanc);
+  font-size: 15px; font-weight: 600; text-align: left; line-height: 1.2; overflow-wrap: anywhere; transition: transform .15s, border-color .2s, background .2s;
+}
+.choix button:active { transform: scale(.97); }
+.choix button.choisi { border-color: var(--vert); background: var(--vert-pale); color: var(--vert); }
+.choix .pastille { flex: none; width: 34px; height: 34px; font-size: 18px; border-radius: 10px; }
+.actions { display: grid; gap: 10px; margin-top: 22px; }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20;
+  transform: translateX(-50%); background: var(--texte); color: var(--ivoire);
+  padding: 12px 20px; border-radius: 99px; font-size: 16px; box-shadow: var(--ombre);
+  animation: glisse .4s var(--ressort) both; white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Essai guidé ---------- */
+.consigne-essai {
+  margin: 0 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--safran-pale);
+  border: 1px solid #F1D58F; text-align: center; font-size: 17px;
+}
+.essai-bravo { margin: 12px 0 0; font-size: 17px; }
+.lien-centre { display: block; margin: 10px auto 0; }
+
+/* ---------- Rappel de copie ---------- */
+.rappel { background: var(--safran-pale); border-color: #F1D58F; }
+.rappel p { margin: 0 0 12px; font-size: 17px; }
+.rappel-actions { display: flex; align-items: center; gap: 8px; }
+.rappel-actions .lien { margin-top: 0; }
+
+/* ---------- Accueil (onboarding) ---------- */
+.accueil {
+  position: fixed; inset: 0; z-index: 30; overflow-y: auto;
+  background: var(--ivoire); padding: calc(24px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));
+}
+.accueil-etape { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; justify-content: center; animation: apparait .4s ease both; }
+.accueil-motif {
+  height: 120px; border-radius: 28px; margin-bottom: 24px; background-color: var(--vert);
+  background-image: url("icons/icone-192.png"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23E9A92B' stroke-width='1.6' opacity='.22'%3E%3Cpath d='M28 6 L50 28 L28 50 L6 28 Z'/%3E%3Ccircle cx='28' cy='28' r='7'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat, repeat; background-position: center, 0 0; background-size: 88px, auto;
+}
+.accueil h2 { font-family: var(--serif); font-weight: 400; font-size: 36px; color: var(--vert); margin: 0 0 12px; }
+.accueil p { font-size: 19px; margin: 0 0 12px; }
+.accueil label { display: block; margin: 18px 0 8px; font-weight: 600; }
+.facultatif { font-weight: 400; color: var(--texte-doux); }
+.champ-texte {
+  width: 100%; font: inherit; font-size: 20px; padding: 14px 16px; border: 2px solid var(--bord);
+  border-radius: 16px; background: #fff; outline: none; margin-bottom: 22px;
+}
+.champ-texte:focus { border-color: var(--vert-clair); }
+.accueil .bouton { margin-top: 12px; }
+.petit-texte { font-size: 16px !important; color: var(--texte-doux); }
+.faux-dialogue {
+  margin: 8px 0 18px; padding: 18px; border-radius: 18px; background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .15); border: 1px solid #ddd; font-family: system-ui, sans-serif;
+}
+.faux-dialogue p { font-size: 16px !important; margin: 0 0 14px !important; }
+.faux-boutons { display: flex; justify-content: flex-end; gap: 18px; font-size: 15px; font-weight: 600; color: #1a73e8; }
+.faux-autoriser { padding: 6px 12px; border-radius: 8px; outline: 3px solid var(--safran); animation: invite 1.6s ease-in-out infinite; }
+
+/* ---------- Bulle d'aide ---------- */
+.bulle {
+  position: absolute; z-index: 25; left: 16px; right: 16px; max-width: 420px; margin: 0 auto;
+  background: var(--texte); color: var(--ivoire); border-radius: 18px; padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: glisse .45s var(--ressort) both;
+  display: flex; align-items: center; gap: 12px;
+}
+.bulle::after {
+  content: ''; position: absolute; left: var(--fleche, 50%); width: 16px; height: 16px; background: var(--texte);
+  transform: translateX(-50%) rotate(45deg); top: -7px;
+}
+.bulle.dessus::after { top: auto; bottom: -7px; }
+.bulle p { margin: 0; font-size: 17px; flex: 1; }
+.bulle-ok { border: 0; border-radius: 12px; background: var(--safran); color: var(--texte); font-weight: 700; padding: 10px 14px; flex: none; }
