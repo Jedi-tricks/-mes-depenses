@@ -571,7 +571,7 @@
       ecrireF(liste.reduce((s, d) => s + d.montant, 0)) + '</p><ul class="liste">' + liste.map(d => ligneHTML(d)).join('') + '</ul>');
   }
 
-  /* ---------- Envoyer à David (export CSV) ---------- */
+  /* ---------- Envoyer une copie à un proche (export CSV) ---------- */
 
   function fabriquerCSV() {
     // Le point-virgule ; est le séparateur qu'Excel en français comprend directement

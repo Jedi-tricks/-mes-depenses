@@ -1,11 +1,11 @@
 # Mes dépenses
 
-Application web installable (PWA) pour que la maman de David, 60 ans, à Abidjan, note chaque dépense du quotidien au moment où elle paie, en la dictant avec le micro de son clavier.
+Application web installable (PWA) pour que les mamans (la première utilisatrice vit à Abidjan) notent chaque dépense du quotidien au moment où elle paie, en la dictant avec le micro de son clavier.
 
 ## Pour qui, et sur quoi
 - Utilisatrice : à l'aise avec les apps grand public, sensible au design, mais pas technicienne.
 - Téléphone : **Samsung Galaxy A06 (Android)**, avec Chrome.
-- Le propriétaire du projet, David, n'est pas développeur et veut apprendre : expliquer en français simple ce qu'on fait et pourquoi.
+- Le porteur du projet n'est pas développeur et veut apprendre : expliquer en français simple ce qu'on fait et pourquoi.
 
 ## Contraintes (à respecter absolument)
 - 100 % gratuit : pas de serveur, pas d'API payante, pas de compte.
@@ -26,9 +26,9 @@ Application web installable (PWA) pour que la maman de David, 60 ans, à Abidjan
 4. La liste des dépenses du jour avec le total. Chaque dépense peut être modifiée ou supprimée (avec une double confirmation pour la suppression).
 5. Un écran **Suivi** : total du mois, barres par catégorie, répartition par moyen de paiement, liste jour par jour (on peut ouvrir un jour et modifier ses dépenses).
 6. **Accueil (onboarding)** à la première ouverture, rejouable avec le bouton « ? » : 1) bienvenue + prénom facultatif (« Qu'as-tu payé, Adjoua ? »), 2) préparation à la permission micro de Chrome (fausse fenêtre « Autoriser »), 3) essai guidé « pain deux cents en liquide » qui n'est **pas** enregistré. Puis des **astuces intégrées** dans l'élément concerné (carte de confirmation, carte « Par catégorie »), une seule fois chacune avec « Compris » — pas de bulles flottantes : elles se décrochaient quand l'écran bougeait et un rappel de copie après 7 jours sans copie. Pas de chatbot (API payante + internet).
-7. Un bouton **« Envoyer à [proche] »** (option B, choisie par David : l'app doit pouvoir servir à d'autres mamans). Au premier envoi, l'app demande le prénom du proche de confiance ; sinon le bouton dit « Envoyer une copie ». Ancienne description : dans l'écran Suivi : exporte *toutes* les dépenses en CSV (séparateur `;`, UTF-8 avec BOM pour Excel) et ouvre le menu de partage d'Android (WhatsApp). C'est la **copie de secours**.
+7. Un bouton **« Envoyer à [proche] »** (l'app doit pouvoir servir à d'autres mamans : **aucun prénom en dur dans le code**, le dépôt est public). Au premier envoi, l'app demande le prénom du proche de confiance ; sinon le bouton dit « Envoyer une copie ». Ancienne description : dans l'écran Suivi : exporte *toutes* les dépenses en CSV (séparateur `;`, UTF-8 avec BOM pour Excel) et ouvre le menu de partage d'Android (WhatsApp). C'est la **copie de secours**.
 
-## Choix de design (direction « Wax élégant », choisie par David)
+## Choix de design (direction « Wax élégant »)
 - Couleurs : fond de page sable `#EFE3CA` avec cartes blanc pur et bordure `#C4AE85` (les cartes ivoire sur ivoire étaient invisibles au soleil), champs bordés `#9C8862` (contraste ≥ 3:1), texte secondaire `#4A514C` ; ivoire `#FBF6EC`, vert profond `#14463A`, jaune safran `#E9A92B`, terre `#B5452B` pour la suppression.
 - Polices : DM Serif Display (titres) et DM Sans (texte), incluses dans `fonts/` (licence OFL).
 - Bandeau vert avec un discret motif géométrique inspiré du wax et un liseré de pagne.

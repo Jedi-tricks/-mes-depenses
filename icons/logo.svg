@@ -1,0 +1,5 @@
+<svg viewBox="0 0 512 512"><defs><pattern id="wax" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M7 1 L13 7 L7 13 L1 7 Z" fill="none" stroke="#14463A" stroke-width="1.3" opacity=".55"/><circle cx="7" cy="7" r="1.8" fill="#B5452B"/></pattern></defs><rect width="512" height="512" rx="112" fill="#14463A"/>
+ <rect x="96" y="150" width="320" height="230" rx="38" fill="#FBF6EC"/>
+ <path d="M96 200 Q96 150 146 150 H366 Q416 150 416 200 V236 H96 Z" fill="#E9A92B"/>
+ <path d="M96 200 Q96 150 146 150 H366 Q416 150 416 200 V236 H96 Z" fill="url(#wax)"/>
+ <rect x="300" y="250" width="132" height="84" rx="24" fill="#E9A92B"/><circle cx="346" cy="292" r="16" fill="#14463A"/></svg>

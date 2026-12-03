@@ -2,7 +2,7 @@
    [phrase, montant attendu, catégorie attendue, paiement attendu]
    Pour ajouter un test : copier une ligne et la modifier. */
 var CAS_DE_TEST = [
-  // --- Formats de montant demandés par David ---
+  // --- Formats de montant demandés au départ ---
   ['garba 3000',                                3000,  'Nourriture/marché', 'Non précisé'],
   ['garba 3 000',                               3000,  'Nourriture/marché', 'Non précisé'],
   ['garba 3000 F',                              3000,  'Nourriture/marché', 'Non précisé'],
