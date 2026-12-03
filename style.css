@@ -304,7 +304,7 @@ textarea::placeholder { color: #857B6B; }
   position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20;
   transform: translateX(-50%); background: var(--texte); color: var(--ivoire);
   padding: 12px 20px; border-radius: 99px; font-size: 16px; box-shadow: var(--ombre);
-  animation: glisse .4s var(--ressort) both; white-space: nowrap;
+  animation: glisse .4s var(--ressort) both; max-width: calc(100% - 32px); width: max-content; text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -369,3 +369,18 @@ textarea::placeholder { color: #857B6B; }
   grid-column: 2; justify-self: start; border: 0; border-radius: 12px; background: var(--vert); color: var(--ivoire);
   font-weight: 700; font-size: 15px; padding: 8px 16px;
 }
+
+/* ---------- Sous-catégories ---------- */
+.puce-sous { font-size: 14px; color: var(--texte-doux); }
+.choix-sous { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.choix-sous:empty { display: none; }
+.choix-sous button {
+  border: 1.5px solid var(--bord); background: var(--blanc); border-radius: 99px; padding: 10px 16px;
+  font-size: 16px; font-weight: 600; min-height: 44px;
+}
+.choix-sous button.choisi { border-color: var(--vert); background: var(--vert-pale); color: var(--vert); }
+.barre-bouton { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; }
+.barre-bouton .barre-haut span::after { content: ' ›'; color: var(--texte-doux); }
+.barre-bouton[aria-expanded="true"] .barre-haut span::after { content: ' ⌄'; }
+.barre-detail { list-style: none; margin: 8px 0 4px; padding: 6px 0 0 30px; }
+.barre-detail li { display: flex; justify-content: space-between; font-size: 15px; padding: 4px 0; color: var(--texte-doux); }

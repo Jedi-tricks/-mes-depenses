@@ -4,7 +4,7 @@
    À chaque nouvelle version de l'app, augmenter le numéro ci-dessous :
    le téléphone téléchargera alors les nouveaux fichiers.
    ===================================================================== */
-const VERSION = 'mes-depenses-v6';
+const VERSION = 'mes-depenses-v7';
 const FICHIERS = [
   './', 'index.html', 'style.css', 'app.js', 'detection.js', 'stockage.js', 'manifest.webmanifest',
   'icons/icone-192.png', 'icons/icone-512.png', 'icons/raccourci-micro-192.png',

@@ -13,12 +13,15 @@
 <script src="../detection.js"></script><script src="cas.js"></script>
 <script>
   let ok = 0;
-  document.getElementById('t').innerHTML = CAS_DE_TEST.map(([phrase, m, c, p]) => {
+  document.getElementById('t').innerHTML = CAS_DE_TEST.map(([phrase, m, c, sc, p]) => {
     const r = Detection.analyser(phrase, {});
-    const bon = r.montant === m && r.categorie === c && r.paiement === p; if (bon) ok++;
-    const cel = (v, a) => '<td>' + v + (v === a ? '' : ' <b>(attendu : ' + a + ')</b>') + '</td>';
+    const cat = r.categorie + (r.sousCategorie ? ' › ' + r.sousCategorie : '');
+    const attenduCat = c + (sc ? ' › ' + sc : '');
+    const bonCat = r.categorie === c && (sc === undefined || r.sousCategorie === sc);
+    const bon = r.montant === m && bonCat && r.paiement === p; if (bon) ok++;
+    const cel = (v, a, juste) => '<td>' + v + (juste ? '' : ' <b>(attendu : ' + a + ')</b>') + '</td>';
     return '<tr class="' + (bon ? '' : 'ko') + '"><td>' + (bon ? '✅' : '❌') + '</td><td>' + phrase + '</td>' +
-      cel(r.montant, m) + cel(r.categorie, c) + cel(r.paiement, p) + '</tr>';
+      cel(r.montant, m, r.montant === m) + cel(cat, attenduCat, bonCat) + cel(r.paiement, p, r.paiement === p) + '</tr>';
   }).join('');
   document.getElementById('resume').textContent = ok + ' / ' + CAS_DE_TEST.length + ' tests réussis';
 </script></body></html>

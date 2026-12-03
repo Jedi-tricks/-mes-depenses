@@ -2,19 +2,25 @@
 const Detection = require('../detection.js');
 const CAS = require('./cas.js');
 let ok = 0;
-for (const [phrase, m, c, p] of CAS) {
+const afficher = (r) => String(r.montant).padStart(6) + ' | ' + (r.categorie + (r.sousCategorie ? ' › ' + r.sousCategorie : '')).padEnd(42) + ' | ' + r.paiement;
+for (const [phrase, m, c, sc, p] of CAS) {
   const r = Detection.analyser(phrase, {});
-  const bon = r.montant === m && r.categorie === c && r.paiement === p;
+  const bon = r.montant === m && r.categorie === c && (sc === undefined || r.sousCategorie === sc) && r.paiement === p;
   if (bon) ok++;
-  console.log((bon ? '✅' : '❌') + ' ' + phrase.padEnd(42) + ' → ' + String(r.montant).padStart(6) + ' | ' + r.categorie.padEnd(18) + ' | ' + r.paiement +
-    (bon ? '' : '   (attendu : ' + m + ' | ' + c + ' | ' + p + ')'));
+  console.log((bon ? '✅' : '❌') + ' ' + phrase.padEnd(40) + ' → ' + afficher(r) +
+    (bon ? '' : '   (attendu : ' + m + ' | ' + c + (sc ? ' › ' + sc : '') + ' | ' + p + ')'));
 }
-// Test de l'apprentissage
+// Test de l'apprentissage : un mot inconnu, corrigé une fois
 const appris = {};
-Detection.motsAApprendre('brochettes 1000').forEach(w => appris[w] = 'Nourriture/marché');
-const avant = Detection.analyser('brochettes 1500', {}).categorie;
-const apres = Detection.analyser('brochettes 1500', appris).categorie;
-const bonAppr = avant === 'Autre' && apres === 'Nourriture/marché';
-console.log((bonAppr ? '✅' : '❌') + ' Apprentissage : « brochettes » ' + avant + ' → corrigé une fois → ' + apres);
-console.log('\n' + (ok + (bonAppr ? 1 : 0)) + ' / ' + (CAS.length + 1) + ' tests réussis');
-process.exit(ok === CAS.length && bonAppr ? 0 : 1);
+Detection.motsAApprendre('wassa 1000').forEach(w => appris[w] = 'Nourriture › Repas dehors');
+const avant = Detection.analyser('wassa 1500', {});
+const apres = Detection.analyser('wassa 1500', appris);
+const bonAppr = avant.categorie === 'Autre' && apres.categorie === 'Nourriture' && apres.sousCategorie === 'Repas dehors';
+console.log((bonAppr ? '✅' : '❌') + ' Apprentissage : « wassa » ' + avant.categorie + ' → corrigé une fois → ' + apres.categorie + ' › ' + apres.sousCategorie);
+// Ancien nom de catégorie appris dans la 1re version
+const ancien = Detection.analyser('wassa 1500', { wassa: 'Nourriture/marché' }).categorie;
+const bonAncien = ancien === 'Nourriture';
+console.log((bonAncien ? '✅' : '❌') + ' Ancien nom « Nourriture/marché » appris → ' + ancien);
+const total = CAS.length + 2, reussis = ok + (bonAppr ? 1 : 0) + (bonAncien ? 1 : 0);
+console.log('\n' + reussis + ' / ' + total + ' tests réussis');
+process.exit(reussis === total ? 0 : 1);

@@ -10,14 +10,18 @@
 
   // Une couleur et un pictogramme par catégorie
   const STYLE_CATEGORIE = {
-    'Nourriture/marché': { emoji: '🍲', couleur: '#D9822B' },
-    'Maison':            { emoji: '🏠', couleur: '#2F6B5A' },
-    'Transport':         { emoji: '🚕', couleur: '#E9A92B' },
-    'Crédit et data':    { emoji: '📱', couleur: '#3D6FA8' },
-    'Famille':           { emoji: '👨‍👩‍👧', couleur: '#B5452B' },
-    'Santé':             { emoji: '💊', couleur: '#C2577A' },
-    'Perso':             { emoji: '👗', couleur: '#7A5BA6' },
-    'Autre':             { emoji: '✨', couleur: '#8A8174' }
+    'Nourriture':            { emoji: '🍲', couleur: '#D9822B' },
+    'Maison':                { emoji: '🏠', couleur: '#2F6B5A' },
+    'Travaux':               { emoji: '🔨', couleur: '#8C6239' },
+    'Transport':             { emoji: '🚕', couleur: '#E9A92B' },
+    'Téléphone et internet': { emoji: '📱', couleur: '#3D6FA8' },
+    'Famille':               { emoji: '👨‍👩‍👧', couleur: '#B5452B' },
+    'École':                 { emoji: '🎒', couleur: '#2E86AB' },
+    'Santé':                 { emoji: '💊', couleur: '#C2577A' },
+    'Offrandes et dons':     { emoji: '🙏', couleur: '#9A7B2F' },
+    'Perso':                 { emoji: '👗', couleur: '#7A5BA6' },
+    'Épargne et tontine':    { emoji: '🐷', couleur: '#4C8C4A' },
+    'Autre':                 { emoji: '✨', couleur: '#8A8174' }
   };
   const EMOJI_PAIEMENT = { 'Liquide': '💵', 'Wave': '🌊', 'Orange Money': '🟠', 'Carte': '💳', 'Non précisé': '❔' };
 
@@ -28,6 +32,8 @@
   const echapper = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const memeJour = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  // « Nourriture › Repas dehors », ou seulement « Nourriture » s'il n'y a pas de sous-catégorie
+  const libelleCat = (d) => d.categorie + (d.sousCategorie ? ' › ' + d.sousCategorie : '');
   function pastille(cat) {
     const s = STYLE_CATEGORIE[cat] || STYLE_CATEGORIE.Autre;
     return '<span class="pastille" style="background:' + s.couleur + '22">' + s.emoji + '</span>';
@@ -49,6 +55,7 @@
     $('date-du-jour').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     depenses = await Stockage.toutes();
     motsAppris = await Stockage.lireReglage('motsAppris', {});
+    await migrerAnciennesCategories();
     reglages = await Stockage.lireReglage('profil', {});
     Stockage.demanderStockagePermanent();
     afficherPrenom();
@@ -67,6 +74,25 @@
       // Si Chrome exige un tap d'abord, le bouton clignote doucement pour l'inviter
       setTimeout(() => { if (!session && !derniere) etatMicro('invite', MSG_REPOS); }, 800);
     }
+  }
+
+  // La 1re version avait 8 catégories à plat. On renomme les anciennes
+  // (« Nourriture/marché » -> « Nourriture ») et on devine leur sous-catégorie.
+  async function migrerAnciennesCategories() {
+    const anciens = Detection.ANCIENS_NOMS;
+    for (const d of depenses) {
+      if (!(d.categorie in anciens) && 'sousCategorie' in d) continue;
+      if (d.categorie in anciens) d.categorie = anciens[d.categorie];
+      const devine = Detection.analyser(d.texte || '', motsAppris);
+      d.sousCategorie = devine.categorie === d.categorie ? devine.sousCategorie : null;
+      await Stockage.modifier(d);
+    }
+    let change = false;
+    Object.keys(motsAppris).forEach(m => {
+      const v = motsAppris[m], fam = String(v).split(' › ')[0];
+      if (fam in anciens) { motsAppris[m] = anciens[fam]; change = true; }
+    });
+    if (change) await Stockage.ecrireReglage('motsAppris', motsAppris);
   }
 
   /* ---------- Écran « Aujourd'hui » ---------- */
@@ -90,7 +116,7 @@
     return '<li><button class="ligne' + (nouvelle ? ' nouvelle' : '') + '" data-id="' + d.id + '" type="button">' +
       pastille(d.categorie) +
       '<span class="ligne-milieu"><p class="ligne-texte">' + echapper(d.texte || d.categorie) + '</p>' +
-      '<p class="ligne-infos">' + heure(d.date) + ' · ' + echapper(d.categorie) + ' · ' + echapper(d.paiement) + '</p></span>' +
+      '<p class="ligne-infos">' + heure(d.date) + ' · ' + echapper(d.sousCategorie || d.categorie) + ' · ' + echapper(d.paiement) + '</p></span>' +
       '<span class="ligne-montant">' + ecrireF(d.montant) + '</span></button></li>';
   }
 
@@ -128,7 +154,8 @@
 
   async function sauver(texte, resultat) {
     const fiche = await Stockage.ajouter({
-      texte: texte, montant: resultat.montant, categorie: resultat.categorie, paiement: resultat.paiement
+      texte: texte, montant: resultat.montant, categorie: resultat.categorie,
+      sousCategorie: resultat.sousCategorie, paiement: resultat.paiement
     });
     depenses.unshift(fiche);
     $('texte').value = '';
@@ -375,7 +402,7 @@
       '</div>' +
       '<div class="puces">' +
         '<button class="puce montant" data-champ="montant" type="button"><small>Montant <span class="crayon">✎ modifier</span></small><strong>' + ecrireF(d.montant) + '</strong></button>' +
-        '<button class="puce" data-champ="categorie" type="button"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[d.categorie].emoji + ' ' + echapper(d.categorie).replace('/', '/<wbr>') + '</strong></button>' +
+        '<button class="puce" data-champ="categorie" type="button"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[d.categorie].emoji + ' ' + echapper(d.categorie) + '</strong>' + (d.sousCategorie ? '<span class="puce-sous">' + echapper(d.sousCategorie) + '</span>' : '') + '</button>' +
         '<button class="puce" data-champ="paiement" type="button"><small>Paiement</small><strong>' + EMOJI_PAIEMENT[d.paiement] + ' ' + echapper(d.paiement) + '</strong></button>' +
       '</div>' +
       (astuce('corriger', 'Si quelque chose est faux, <strong>touche la case</strong> pour corriger. Je retiendrai pour la prochaine fois.')
@@ -422,15 +449,42 @@
       demanderMontant(d.texte, async (m) => { d.montant = m; await miseAJour(d); }, d.montant);
       return;
     }
-    const liste = champ === 'categorie' ? Detection.CATEGORIES : Detection.PAIEMENTS;
-    ouvrirFeuille('<h3>' + (champ === 'categorie' ? 'Quelle catégorie ?' : 'Payé comment ?') + '</h3>' +
-      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(liste, d[champ], champ === 'categorie'));
+    if (champ === 'categorie') { choisirCategorie(d); return; }
+    ouvrirFeuille('<h3>Payé comment ?</h3>' +
+      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(Detection.PAIEMENTS, d.paiement, false));
     $('feuille').querySelectorAll('.choix button').forEach(b => b.addEventListener('click', async () => {
-      const ancienne = d[champ];
-      d[champ] = b.dataset.valeur;
-      if (champ === 'categorie' && ancienne !== d.categorie) await apprendre(d.texte, d.categorie);
+      d.paiement = b.dataset.valeur;
       fermerFeuille();
       await miseAJour(d);
+    }));
+  }
+
+  // Corriger la catégorie en deux temps : 1) la grande famille (déjà enregistrée
+  // dès ce tap), 2) si elle veut, la sous-catégorie. Elle peut s'arrêter à l'étape 1.
+  function choisirCategorie(d) {
+    ouvrirFeuille('<h3>Quelle catégorie ?</h3>' +
+      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(Detection.CATEGORIES, d.categorie, true));
+    $('feuille').querySelectorAll('.choix button').forEach(b => b.addEventListener('click', async () => {
+      const famille = b.dataset.valeur;
+      if (famille !== d.categorie) {
+        d.categorie = famille; d.sousCategorie = null;
+        await apprendre(d.texte, famille);
+        await miseAJour(d);
+      }
+      const sous = Detection.SOUS_CATEGORIES[famille] || [];
+      if (!sous.length) { fermerFeuille(); return; }
+      ouvrirFeuille('<h3>' + STYLE_CATEGORIE[famille].emoji + ' ' + echapper(famille) + '</h3>' +
+        '<p class="sous">Tu veux préciser ? (facultatif)</p>' +
+        '<div class="choix-sous">' + sous.map(sc => '<button type="button" data-valeur="' + echapper(sc) + '" class="' +
+          (sc === d.sousCategorie ? 'choisi' : '') + '">' + echapper(sc) + '</button>').join('') + '</div>' +
+        '<div class="actions"><button id="sans-precision" class="bouton bouton-secondaire" type="button">C\'est bon comme ça</button></div>');
+      $('feuille').querySelectorAll('.choix-sous button').forEach(bs => bs.addEventListener('click', async () => {
+        d.sousCategorie = bs.dataset.valeur;
+        await apprendre(d.texte, famille + ' › ' + d.sousCategorie);
+        fermerFeuille();
+        await miseAJour(d);
+      }));
+      $('sans-precision').addEventListener('click', fermerFeuille);
     }));
   }
 
@@ -452,13 +506,16 @@
 
   // Fiche complète : montant, catégorie, paiement, texte, et Supprimer
   function ouvrirModification(d) {
-    let categorie = d.categorie, paiement = d.paiement;
+    let categorie = d.categorie, sousCategorie = d.sousCategorie || null, paiement = d.paiement;
+    const boutonsSous = (fam) => (Detection.SOUS_CATEGORIES[fam] || []).map(sc =>
+      '<button type="button" data-valeur="' + echapper(sc) + '" class="' + (sc === sousCategorie ? 'choisi' : '') + '">' + echapper(sc) + '</button>').join('');
     ouvrirFeuille(
       '<h3>Modifier la dépense</h3>' +
       '<p class="sous">' + new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + heure(d.date) + '</p>' +
       '<label for="m-montant">Montant (F)</label>' +
       '<input id="m-montant" class="champ-montant" inputmode="numeric" pattern="[0-9]*" value="' + d.montant + '">' +
       '<label>Catégorie</label><div id="m-cat">' + boutonsChoix(Detection.CATEGORIES, categorie, true) + '</div>' +
+      '<div id="m-sous" class="choix-sous">' + boutonsSous(categorie) + '</div>' +
       '<label>Paiement</label><div id="m-pai">' + boutonsChoix(Detection.PAIEMENTS, paiement, false) + '</div>' +
       '<label for="m-texte">Ce que tu as dit</label><textarea id="m-texte" rows="2">' + echapper(d.texte) + '</textarea>' +
       '<div class="actions">' +
@@ -469,14 +526,27 @@
       $(idBloc).querySelectorAll('button').forEach(x => x.classList.remove('choisi'));
       b.classList.add('choisi'); setter(b.dataset.valeur);
     }));
-    choisir('m-cat', v => categorie = v);
+    const brancherSous = () => $('m-sous').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const deja = b.classList.contains('choisi');
+      $('m-sous').querySelectorAll('button').forEach(x => x.classList.remove('choisi'));
+      if (!deja) b.classList.add('choisi');
+      sousCategorie = deja ? null : b.dataset.valeur;   // un 2e tap enlève la précision
+    }));
+    choisir('m-cat', v => {
+      if (v !== categorie) sousCategorie = null;
+      categorie = v;
+      $('m-sous').innerHTML = boutonsSous(v);
+      brancherSous();
+    });
+    brancherSous();
     choisir('m-pai', v => paiement = v);
     $('m-ok').addEventListener('click', async () => {
       const m = parseInt($('m-montant').value.replace(/\D/g, ''), 10);
       if (!m) { $('m-montant').focus(); return; }
       const texte = $('m-texte').value.trim() || d.texte;
-      if (categorie !== d.categorie) await apprendre(texte, categorie);
-      Object.assign(d, { montant: m, categorie: categorie, paiement: paiement, texte: texte });
+      if (categorie !== d.categorie || sousCategorie !== (d.sousCategorie || null))
+        await apprendre(texte, categorie + (sousCategorie ? ' › ' + sousCategorie : ''));
+      Object.assign(d, { montant: m, categorie: categorie, sousCategorie: sousCategorie, paiement: paiement, texte: texte });
       fermerFeuille();
       await miseAJour(d);
       toast('Modification enregistrée');
@@ -526,12 +596,22 @@
     const cats = Object.keys(parCat).sort((a, b) => parCat[b] - parCat[a]);
     const max = cats.length ? parCat[cats[0]] : 1;
     $('vide-mois').hidden = cats.length > 0;
-    $('astuce-suivi').innerHTML = cats.length ? astuce('suivi', 'Ici, tu vois <strong>où part ton argent</strong> ce mois-ci. Plus bas, touche un jour pour voir le détail.') : '';
-    $('barres').innerHTML = cats.map(c =>
-      '<li class="barre"><div class="barre-haut"><span>' + STYLE_CATEGORIE[c].emoji + ' ' + echapper(c) +
-      '</span><strong>' + ecrireF(parCat[c]) + ' · ' + Math.round(parCat[c] * 100 / total) + ' %</strong></div>' +
-      '<div class="barre-fond"><div class="barre-plein" data-largeur="' + (parCat[c] * 100 / max) + '" style="background:' + STYLE_CATEGORIE[c].couleur + '"></div></div></li>'
-    ).join('');
+    $('astuce-suivi').innerHTML = cats.length ? astuce('suivi', 'Ici, tu vois <strong>où part ton argent</strong> ce mois-ci. Touche une catégorie pour voir le détail.') : '';
+    // Détail par sous-catégorie, affiché quand on touche une famille
+    const parSous = {};
+    duMois.forEach(d => {
+      const cle = d.sousCategorie || 'Sans précision';
+      parSous[d.categorie] = parSous[d.categorie] || {};
+      parSous[d.categorie][cle] = (parSous[d.categorie][cle] || 0) + d.montant;
+    });
+    $('barres').innerHTML = cats.map(c => {
+      const sous = Object.keys(parSous[c]).sort((a, b) => parSous[c][b] - parSous[c][a]);
+      return '<li class="barre"><button class="barre-bouton" type="button" aria-expanded="false">' +
+        '<div class="barre-haut"><span>' + STYLE_CATEGORIE[c].emoji + ' ' + echapper(c) +
+        '</span><strong>' + ecrireF(parCat[c]) + ' · ' + Math.round(parCat[c] * 100 / total) + ' %</strong></div>' +
+        '<div class="barre-fond"><div class="barre-plein" data-largeur="' + (parCat[c] * 100 / max) + '" style="background:' + STYLE_CATEGORIE[c].couleur + '"></div></div></button>' +
+        '<ul class="barre-detail" hidden>' + sous.map(sc => '<li><span>' + echapper(sc) + '</span><strong>' + ecrireF(parSous[c][sc]) + '</strong></li>').join('') + '</ul></li>';
+    }).join('');
     // Les barres se remplissent avec une petite animation
     requestAnimationFrame(() => requestAnimationFrame(() =>
       document.querySelectorAll('.barre-plein').forEach(b => { b.style.width = b.dataset.largeur + '%'; })));
@@ -576,10 +656,10 @@
   function fabriquerCSV() {
     // Le point-virgule ; est le séparateur qu'Excel en français comprend directement
     const cellule = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-    const lignes = [['Date', 'Heure', 'Montant (FCFA)', 'Catégorie', 'Paiement', 'Texte dicté'].join(';')];
+    const lignes = [['Date', 'Heure', 'Montant (FCFA)', 'Catégorie', 'Sous-catégorie', 'Paiement', 'Texte dicté'].join(';')];
     depenses.slice().reverse().forEach(d => {
       const t = new Date(d.date);
-      lignes.push([cleJour(t), heure(d.date), d.montant, cellule(d.categorie), cellule(d.paiement), cellule(d.texte)].join(';'));
+      lignes.push([cleJour(t), heure(d.date), d.montant, cellule(d.categorie), cellule(d.sousCategorie || ''), cellule(d.paiement), cellule(d.texte)].join(';'));
     });
     return '﻿' + lignes.join('\r\n'); // ﻿ = les accents s'affichent bien dans Excel
   }
@@ -708,7 +788,7 @@
       (trouve ?
         '<div class="puces">' +
           '<div class="puce montant"><small>Montant</small><strong>' + ecrireF(r.montant) + '</strong></div>' +
-          '<div class="puce"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[r.categorie].emoji + ' ' + echapper(r.categorie).replace('/', '/<wbr>') + '</strong></div>' +
+          '<div class="puce"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[r.categorie].emoji + ' ' + echapper(r.categorie) + '</strong>' + (r.sousCategorie ? '<span class="puce-sous">' + echapper(r.sousCategorie) + '</span>' : '') + '</div>' +
           '<div class="puce"><small>Paiement</small><strong>' + EMOJI_PAIEMENT[r.paiement] + ' ' + echapper(r.paiement) + '</strong></div>' +
         '</div>' +
         '<p class="essai-bravo">C\'est exactement comme ça. Pour une vraie dépense, tu verras cette carte : <strong>si quelque chose est faux, touche la case pour corriger.</strong></p>' +
@@ -800,6 +880,11 @@
     });
     $('bouton-aide').addEventListener('click', ouvrirAccueil);
     document.addEventListener('click', (e) => { const b = e.target.closest('.astuce-ok'); if (b) astuceVue(b); });
+    $('barres').addEventListener('click', (e) => {
+      const b = e.target.closest('.barre-bouton'); if (!b) return;
+      const detail = b.nextElementSibling, ouvert = b.getAttribute('aria-expanded') === 'true';
+      b.setAttribute('aria-expanded', String(!ouvert)); detail.hidden = ouvert;
+    });
     document.querySelectorAll('.accueil-suivant').forEach(b => b.addEventListener('click', etapeSuivante));
     $('commencer-essai').addEventListener('click', commencerEssai);
     $('passer-essai').addEventListener('click', terminerAccueil);

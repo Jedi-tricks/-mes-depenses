@@ -14,79 +14,122 @@
 
   /* ---------- 1. Les listes de référence ---------- */
 
-  const CATEGORIES = [
-    'Nourriture/marché', 'Maison', 'Transport', 'Crédit et data',
-    'Famille', 'Santé', 'Perso', 'Autre'
-  ];
+  // Les catégories sont rangées en GRANDES FAMILLES, chacune avec des sous-catégories.
+  // Pour chaque sous-catégorie : la liste de ses mots-clés, SANS accents et en minuscules
+  // (la phrase est « nettoyée » de la même façon avant la comparaison).
+  // Un mot trouvé au pluriel (« tomates ») compte aussi.
+  // Un « ! » devant un mot le rend plus fort (2 points au lieu d'1) : il l'emporte en cas de doute.
+  // « _famille » : des mots qui désignent la famille sans préciser la sous-catégorie.
+  const FAMILLES = {
+    'Nourriture': {
+      'Marché et courses': ['marche', 'courses', 'provisions', 'supermarche', 'carrefour', 'prosuma', 'legume',
+        'tomate', 'oignon', 'piment', 'gombo', 'aubergine', 'banane', 'igname', 'manioc', 'huile', 'sucre',
+        'lait', 'riz', 'pain', 'poisson', 'viande', 'poulet', 'boeuf', 'mouton', 'porc', 'sel', 'cube', 'maggi',
+        'oeuf', 'fromage', 'yaourt', 'graine', 'arachide', 'feuille', 'fruit', 'mangue', 'ananas', 'papaye',
+        'avocat', 'orange', 'thon', 'sardine', 'crevette', 'crabe', 'escargot', 'farine', 'spaghetti', 'pates',
+        'macaroni', 'couscous', 'mil', 'mais', 'haricot', 'condiment', 'epice', 'vivriers', 'boucherie',
+        'boulangerie', 'cafe', 'the'],
+      'Repas dehors': ['garba', 'attieke', 'alloco', 'foutou', 'placali', 'kabato', 'choukouya', 'kedjenou',
+        'claclo', 'tchep', 'restaurant', 'resto', 'maquis', 'dejeuner', 'diner', 'petit dejeuner', 'repas',
+        'manger', 'sandwich', 'chawarma', 'pizza', 'poisson braise', 'poulet braise', 'soupe', 'beignet',
+        'croissant', 'patisserie', 'glace', 'biscuit', 'bonbon', 'chocolat', 'gateau', 'brochette'],
+      'Boissons': ['eau', 'jus', 'boisson', 'sucrerie', 'bissap', 'gnamakoudji', 'gingembre', 'degue', 'biere',
+        'vin', 'coca', 'soda'],
+      _famille: ['nourriture']
+    },
+    'Maison': {
+      'Loyer': ['loyer', 'location', 'caution', 'bail'],
+      'Électricité': ['cie', 'electricite', 'courant', 'lumiere', 'compteur', 'prepaye', 'facture de courant'],
+      'Eau': ['sodeci', 'facture d eau'],
+      'Gaz': ['gaz', 'bouteille de gaz', 'charbon'],
+      'Ménage et entretien': ['menage', 'savon', 'detergent', 'javel', 'omo', 'eponge', 'balai', 'nettoyage',
+        'servante', 'bonne', 'menagere', 'gardien', 'jardinier', 'insecticide', 'papier toilette',
+        'papier hygienique'],
+      'Équipement': ['meuble', 'ustensile', 'casserole', 'marmite', 'ampoule', 'matelas', 'drap', 'moustiquaire',
+        'climatiseur', 'ventilateur', 'frigo', 'pile', 'bougie', 'television', 'tele'],
+      _famille: ['facture', 'maison']
+    },
+    'Travaux': {
+      'Main-d\'œuvre': ['macon', 'peintre', 'plombier', 'electricien', 'menuisier', 'soudeur', 'carreleur',
+        'ouvrier', 'main d oeuvre', 'technicien', 'frigoriste', 'staffeur'],
+      'Matériaux': ['ciment', 'sable', 'gravier', 'fer', 'brique', 'carreau', 'carrelage', 'peinture', 'tole',
+        'bois', 'planche', 'quincaillerie', 'tuyau', 'robinet', 'fil electrique', 'serrure', 'porte', 'fenetre'],
+      'Réparations': ['reparation', 'depannage', 'panne'],
+      _famille: ['!travaux', '!chantier', 'renovation', 'construction']
+    },
+    'Transport': {
+      'Taxi et Yango': ['taxi', 'yango', 'uber', 'heetch', 'bolt', 'course yango', 'course taxi', 'moto',
+        'taxi moto', 'tricycle'],
+      'Gbaka, woro-woro et bus': ['gbaka', 'woro woro', 'woro', 'bus', 'sotra', 'bateau', 'bateau bus', 'metro',
+        'train', 'car', 'utb', 'gare', 'ticket', 'billet', 'avion'],
+      'Carburant': ['carburant', 'essence', 'gasoil', 'station'],
+      'Véhicule': ['vidange', 'garage', 'mecanicien', 'pneu', 'lavage voiture', 'voiture', 'parking', 'peage',
+        'vignette', 'chauffeur', 'assurance voiture'],
+      _famille: ['transport', 'deplacement']
+    },
+    'Téléphone et internet': {
+      'Unités et appels': ['unite', 'credit', 'recharge', 'appel', 'telephone', 'credit telephone', 'puce', 'sim'],
+      'Internet et data': ['forfait', 'data', 'internet', 'pass', 'pass internet', 'mega', 'wifi', 'box', 'fibre',
+        'connexion'],
+      'Abonnement télé': ['canal', 'canal plus', 'startimes', 'abonnement tele', 'abonnement'],
+      _famille: ['mtn', 'moov']
+    },
+    'Famille': {
+      'Aide et envois': ['aide', 'envoi', 'maman', 'papa', 'tantie', 'tonton', 'frere', 'soeur', 'parent',
+        'belle famille', 'belle soeur', 'beau frere', 'cousin', 'cousine', 'mari', 'epoux', 'neveu', 'niece'],
+      'Enfants et petits-enfants': ['enfant', 'fils', 'fille', 'petit fils', 'petite fille', 'petits enfants',
+        'petit', 'bebe', 'couches'],
+      'Cérémonies': ['!mariage', '!funerailles', '!deuil', '!obseques', '!bapteme', '!dot', 'naissance',
+        'anniversaire', 'communion'],
+      'Cadeaux': ['cadeau'],
+      _famille: ['famille', 'visite']
+    },
+    'École': {
+      'Scolarité': ['ecole', 'scolarite', 'frais scolaires', 'inscription', 'frais d inscription', 'cours',
+        'cours du soir', 'repetiteur', 'universite', 'examen'],
+      'Fournitures': ['fourniture', 'cahier', 'livre', 'stylo', 'cartable', 'uniforme', 'tenue scolaire'],
+      'Cantine et transport scolaire': ['cantine', 'transport scolaire', 'gouter'],
+      _famille: []
+    },
+    'Santé': {
+      'Pharmacie': ['pharmacie', 'medicament', 'paracetamol', 'sirop', 'comprime', 'pansement', 'ordonnance'],
+      'Consultation': ['docteur', 'medecin', 'clinique', 'hopital', 'chu', 'consultation', 'dentiste',
+        'infirmier', 'infirmiere', 'kine', 'tradipraticien', 'lunettes', 'opticien', 'soins', 'piqure', 'vaccin'],
+      'Analyses': ['analyse', 'labo', 'laboratoire', 'radio', 'echographie', 'scanner'],
+      _famille: ['sante', 'palu', 'paludisme', 'tension', 'mutuelle', 'assurance maladie']
+    },
+    'Offrandes et dons': {
+      'Église ou mosquée': ['eglise', 'mosquee', 'culte', 'messe', 'priere', 'pasteur', 'imam', 'temple'],
+      'Dîme et quête': ['dime', 'quete', 'offrande', 'zakat', 'sadaka'],
+      'Dons': ['don', 'charite', 'aumone', 'mendiant'],
+      'Cotisations': ['cotisation', 'association', 'groupement', 'reunion'],
+      _famille: []
+    },
+    'Perso': {
+      'Beauté et coiffure': ['coiffure', 'coiffeur', 'coiffeuse', 'salon', 'tresse', 'meche', 'perruque', 'creme',
+        'pommade', 'lait de toilette', 'parfum', 'maquillage', 'ongles', 'manucure', 'pedicure', 'beaute'],
+      'Vêtements et pagnes': ['pagne', 'wax', 'tissu', 'vetement', 'habit', 'robe', 'boubou', 'chaussure',
+        'sandale', 'sac', 'bijou', 'bijoux', 'montre', 'couture', 'couturier', 'couturiere', 'tailleur', 'pressing'],
+      'Loisirs': ['cinema', 'journal', 'sortie', 'sport', 'loisir', 'hotel', 'voyage'],
+      _famille: []
+    },
+    'Épargne et tontine': {
+      'Tontine': ['!tontine'],
+      'Épargne': ['!epargne', 'economies', 'mettre de cote', 'compte epargne'],
+      _famille: []
+    }
+  };
+
+  const CATEGORIES = Object.keys(FAMILLES).concat(['Autre']);
+  const SOUS_CATEGORIES = {};
+  CATEGORIES.forEach(function (f) {
+    SOUS_CATEGORIES[f] = FAMILLES[f] ? Object.keys(FAMILLES[f]).filter(k => k !== '_famille') : [];
+  });
+
+  // Anciens noms (première version de l'app) -> nouveaux noms
+  const ANCIENS_NOMS = { 'Nourriture/marché': 'Nourriture', 'Crédit et data': 'Téléphone et internet' };
 
   const PAIEMENTS = ['Liquide', 'Wave', 'Orange Money', 'Carte', 'Non précisé'];
-
-  // Mots-clés par catégorie. Ils sont écrits SANS accents et en minuscules,
-  // car la phrase est « nettoyée » de la même façon avant la comparaison.
-  // Un mot trouvé au pluriel (« tomates ») compte aussi.
-  const MOTS_CLES = {
-    'Nourriture/marché': [
-      'marche', 'garba', 'attieke', 'alloco', 'foutou', 'placali', 'kabato', 'choukouya',
-      'kedjenou', 'riz', 'pain', 'poisson', 'viande', 'poulet', 'boeuf', 'mouton', 'porc',
-      'legume', 'tomate', 'oignon', 'piment', 'gombo', 'aubergine', 'banane', 'igname',
-      'manioc', 'huile', 'sucre', 'lait', 'cafe', 'the', 'eau', 'sel', 'cube', 'maggi',
-      'oeuf', 'fromage', 'yaourt', 'jus', 'boisson', 'sucrerie', 'bissap', 'gnamakoudji',
-      'gingembre', 'beignet', 'croissant', 'restaurant', 'resto', 'maquis', 'dejeuner',
-      'diner', 'petit dejeuner', 'repas', 'nourriture', 'manger', 'courses', 'supermarche',
-      'carrefour', 'prosuma', 'sauce', 'graine', 'arachide', 'feuille', 'fruit', 'mangue',
-      'ananas', 'papaye', 'avocat', 'thon', 'sardine', 'crevette', 'crabe', 'escargot',
-      'farine', 'spaghetti', 'pates', 'macaroni', 'couscous', 'mil', 'mais', 'haricot',
-      'condiment', 'epice', 'boulangerie', 'patisserie', 'glace', 'biscuit', 'bonbon',
-      'chocolat', 'gateau', 'soupe', 'claclo', 'degue', 'tchep', 'kedjenou', 'sandwich',
-      'chawarma', 'pizza', 'poisson braise', 'poulet braise', 'vivriers', 'boucherie'
-    ],
-    'Maison': [
-      'cie', 'sodeci', 'electricite', 'courant', 'lumiere', 'facture', 'loyer', 'gaz',
-      'menage', 'savon', 'detergent', 'javel', 'omo', 'eponge', 'balai', 'nettoyage',
-      'reparation', 'plombier', 'electricien', 'menuisier', 'macon', 'ampoule', 'meuble',
-      'ustensile', 'casserole', 'marmite', 'gardien', 'servante', 'bonne', 'menagere',
-      'canal', 'canal plus', 'startimes', 'abonnement tele', 'jardinier', 'peinture',
-      'quincaillerie', 'insecticide', 'moustiquaire', 'matelas', 'drap', 'compteur',
-      'prepaye', 'facture d eau', 'facture de courant', 'climatiseur', 'ventilateur',
-      'frigo', 'pile', 'bougie', 'charbon', 'papier toilette', 'papier hygienique'
-    ],
-    'Transport': [
-      'gbaka', 'woro woro', 'woro', 'taxi', 'yango', 'uber', 'heetch', 'bolt', 'moto',
-      'taxi moto', 'bus', 'sotra', 'bateau', 'bateau bus', 'carburant', 'essence',
-      'gasoil', 'station', 'parking', 'peage', 'transport', 'deplacement', 'car', 'utb',
-      'ticket', 'billet', 'avion', 'vidange', 'garage', 'mecanicien', 'pneu',
-      'lavage voiture', 'voiture', 'gare', 'chauffeur', 'course yango', 'course taxi',
-      'metro', 'train', 'tricycle', 'velo'
-    ],
-    'Crédit et data': [
-      'unite', 'credit', 'recharge', 'forfait', 'data', 'internet', 'pass', 'mega',
-      'appel', 'telephone', 'mtn', 'moov', 'wifi', 'box', 'fibre', 'puce', 'sim',
-      'pass internet', 'credit telephone', 'connexion'
-    ],
-    'Famille': [
-      'enfant', 'fils', 'fille', 'petit fils', 'petite fille', 'petits enfants', 'cadeau',
-      'anniversaire', 'bapteme', 'mariage', 'funerailles', 'deuil', 'obseques', 'dot',
-      'ecole', 'scolarite', 'frais scolaires', 'cantine', 'fourniture', 'cahier', 'livre',
-      'maman', 'papa', 'tantie', 'tonton', 'neveu', 'niece', 'cousin', 'cousine', 'frere',
-      'soeur', 'mari', 'epoux', 'belle famille', 'belle soeur', 'beau frere', 'famille',
-      'envoi', 'aide', 'petit', 'bebe', 'couches', 'naissance', 'visite', 'parent'
-    ],
-    'Santé': [
-      'pharmacie', 'medicament', 'docteur', 'medecin', 'clinique', 'hopital', 'chu',
-      'consultation', 'analyse', 'labo', 'laboratoire', 'ordonnance', 'dentiste',
-      'lunettes', 'opticien', 'soins', 'infirmier', 'infirmiere', 'vaccin', 'paracetamol',
-      'palu', 'paludisme', 'tension', 'sirop', 'mutuelle', 'assurance maladie', 'kine',
-      'radio', 'echographie', 'piqure', 'pansement', 'sante', 'comprime'
-    ],
-    'Perso': [
-      'coiffure', 'coiffeur', 'coiffeuse', 'salon', 'tresse', 'meche', 'perruque',
-      'pagne', 'wax', 'tissu', 'vetement', 'habit', 'robe', 'boubou', 'chaussure',
-      'sandale', 'sac', 'bijou', 'bijoux', 'montre', 'creme', 'pommade', 'lait de toilette',
-      'parfum', 'maquillage', 'ongles', 'manucure', 'pedicure', 'couture', 'couturier',
-      'couturiere', 'tailleur', 'eglise', 'quete', 'dime', 'offrande', 'mosquee', 'zakat',
-      'tontine', 'cinema', 'journal', 'sortie', 'sport', 'loisir', 'beaute', 'pressing'
-    ]
-  };
 
   // Mots qui ne veulent rien dire tout seuls : on ne les apprend pas.
   const MOTS_VIDES = new Set((
@@ -234,38 +277,60 @@
     return m ? m.index : -1;
   }
 
-  // motsAppris : { "pain": "Nourriture/marché", ... } (les corrections de maman)
+  // motsAppris : { "brochettes": "Nourriture › Repas dehors", "pain": "Nourriture", ... }
+  // (les corrections faites dans l'app). Renvoie { famille, sous } ; sous peut être null.
   function trouverCategorie(texte, motsAppris) {
     const phrase = nettoyer(texte);
-    const scores = {};
-    const premiere = {};
-    function ajouter(cat, points, pos) {
-      scores[cat] = (scores[cat] || 0) + points;
-      if (!(cat in premiere) || pos < premiere[cat]) premiere[cat] = pos;
+    const scoresF = {}, premiereF = {}, scoresS = {};
+    function ajouter(fam, sous, points, pos) {
+      scoresF[fam] = (scoresF[fam] || 0) + points;
+      if (!(fam in premiereF) || pos < premiereF[fam]) premiereF[fam] = pos;
+      if (sous) {
+        const cle = fam + '|' + sous;
+        if (!scoresS[cle]) scoresS[cle] = { points: 0, pos: pos };
+        scoresS[cle].points += points;
+        if (pos < scoresS[cle].pos) scoresS[cle].pos = pos;
+      }
     }
 
     // a) ce que l'app a appris compte en premier (3 points par mot)
     if (motsAppris) {
       phrase.split(' ').forEach(function (mot, idx) {
-        if (motsAppris[mot]) ajouter(motsAppris[mot], 3, idx);
+        const appris = motsAppris[mot];
+        if (!appris) return;
+        const morceaux = String(appris).split(' › ');
+        const fam = ANCIENS_NOMS[morceaux[0]] || morceaux[0];
+        if (FAMILLES[fam] || fam === 'Autre') ajouter(fam, morceaux[1] || null, 3, idx);
       });
     }
-    // b) les mots-clés : 1 point, 2 points pour une expression de plusieurs mots
-    Object.keys(MOTS_CLES).forEach(function (cat) {
-      MOTS_CLES[cat].forEach(function (motCle) {
-        const pos = position(phrase, motCle);
-        if (pos >= 0) ajouter(cat, motCle.indexOf(' ') >= 0 ? 2 : 1, pos);
+    // b) les mots-clés de chaque sous-catégorie
+    Object.keys(FAMILLES).forEach(function (fam) {
+      Object.keys(FAMILLES[fam]).forEach(function (sous) {
+        FAMILLES[fam][sous].forEach(function (motCle) {
+          const fort = motCle.charAt(0) === '!';
+          const mot = fort ? motCle.slice(1) : motCle;
+          const pos = position(phrase, mot);
+          if (pos < 0) return;
+          const points = (fort || mot.indexOf(' ') >= 0) ? 2 : 1;
+          ajouter(fam, sous === '_famille' ? null : sous, points, pos);
+        });
       });
     });
 
-    let meilleure = 'Autre', meilleurScore = 0;
-    Object.keys(scores).forEach(function (cat) {
-      const s = scores[cat];
-      if (s > meilleurScore || (s === meilleurScore && premiere[cat] < premiere[meilleure])) {
-        meilleure = cat; meilleurScore = s;
-      }
+    let famille = 'Autre', meilleur = 0;
+    Object.keys(scoresF).forEach(function (f) {
+      const sc = scoresF[f];
+      if (sc > meilleur || (sc === meilleur && premiereF[f] < premiereF[famille])) { famille = f; meilleur = sc; }
     });
-    return meilleure;
+    // La sous-catégorie : la mieux notée DANS la famille choisie
+    let sous = null, meilleurS = 0, posS = Infinity;
+    Object.keys(scoresS).forEach(function (cle) {
+      const morceaux = cle.split('|');
+      if (morceaux[0] !== famille) return;
+      const v = scoresS[cle];
+      if (v.points > meilleurS || (v.points === meilleurS && v.pos < posS)) { sous = morceaux[1]; meilleurS = v.points; posS = v.pos; }
+    });
+    return { famille: famille, sous: sous };
   }
 
   /* ---------- 6. Apprendre d'une correction ---------- */
@@ -281,15 +346,17 @@
   /* ---------- 7. La fonction principale ---------- */
 
   function analyser(texte, motsAppris) {
+    const cat = trouverCategorie(texte, motsAppris);
     return {
       montant: trouverMontant(texte),
-      categorie: trouverCategorie(texte, motsAppris),
+      categorie: cat.famille,
+      sousCategorie: cat.sous,
       paiement: trouverPaiement(texte)
     };
   }
 
   const Detection = {
-    CATEGORIES, PAIEMENTS, analyser, trouverMontant, trouverCategorie,
+    CATEGORIES, SOUS_CATEGORIES, ANCIENS_NOMS, PAIEMENTS, analyser, trouverMontant, trouverCategorie,
     trouverPaiement, motsAApprendre, nettoyer
   };
   global.Detection = Detection;
