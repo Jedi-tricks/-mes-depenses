@@ -28,6 +28,13 @@ Application web installable (PWA) pour que les mamans (la première utilisatrice
 6. **Accueil (onboarding)** à la première ouverture, rejouable avec le bouton « ? » : 1) bienvenue + prénom facultatif (« Qu'as-tu payé, Adjoua ? »), 2) préparation à la permission micro de Chrome (fausse fenêtre « Autoriser »), 3) essai guidé « pain deux cents en liquide » qui n'est **pas** enregistré. Puis des **astuces intégrées** dans l'élément concerné (carte de confirmation, carte « Par catégorie »), une seule fois chacune avec « Compris » — pas de bulles flottantes : elles se décrochaient quand l'écran bougeait et un rappel de copie après 7 jours sans copie. Pas de chatbot (API payante + internet).
 7. Un bouton **« Envoyer à [proche] »** (l'app doit pouvoir servir à d'autres mamans : **aucun prénom en dur dans le code**, le dépôt est public). Au premier envoi, l'app demande le prénom du proche de confiance ; sinon le bouton dit « Envoyer une copie ». Ancienne description : dans l'écran Suivi : exporte *toutes* les dépenses en CSV (séparateur `;`, UTF-8 avec BOM pour Excel) et ouvre le menu de partage d'Android (WhatsApp). C'est la **copie de secours**.
 
+8. **Plusieurs dépenses en une phrase** (« pain 500, taxi 1000 par Wave et unités 2000 ») : `Detection.analyserTout` coupe sur les virgules, « et », « puis », « ensuite » (pas le « et » de « vingt et un ») et recolle un morceau sans montant au suivant. Un paiement dit dans un morceau ne vaut que pour lui ; « tout en liquide » vaut pour toutes. L'app montre un **récapitulatif** (« J'ai compris 3 dépenses », cases « ❔ » à toucher, « Tout enregistrer », « En fait, c'est une seule dépense »). Une seule dépense : enregistrement direct, comme avant.
+9. **Questions quand une info manque** : la dépense est enregistrée tout de suite (on ne bloque jamais), puis la carte de confirmation pose la question (« Payé comment ? » avec « Je ne sais plus », « C'est pour quoi ? »). Sans réponse, la fiche garde `manque: [...]` (« à compléter ») et Suivi affiche « N lignes à compléter ». Le montant reste obligatoire.
+10. **Dépôts et retraits** (`type: 'depot' | 'retrait'`, `compte`) : ce sont des **mouvements**, pas des dépenses. Ils sont affichés en gris et ne comptent pas dans les totaux. Les **frais** (« 500 de frais ») sont des dépenses (Autre › Frais de transfert), payées avec le compte du retrait. Bouton « C'est une dépense, en fait » en cas d'erreur.
+11. **Soldes estimés Wave et Orange Money** (pas le liquide) : réglage `profil.comptes`. Solde de départ demandé la 1re fois que le compte est utilisé (« Passer » possible). Estimation = solde donné + dépôts − retraits − dépenses payées avec ce compte, après la date `depuis`. Vérification « Oui / Non, j'ai autre chose » juste après un dépôt ou un retrait, tout de suite si le solde estimé devient négatif, sinon au plus une fois par semaine (« Plus tard » = le lendemain). Écart : « Ajouter maintenant » (on revérifie après) ou « corrige juste le solde » (fiche `type: 'ajustement'`, cachée de la liste mais présente dans la copie CSV). Carte « Mes comptes » dans Suivi.
+
+La copie CSV a les colonnes : Date, Heure, Type, Montant, Catégorie, Sous-catégorie, Paiement ou compte, À compléter, Texte dicté.
+
 ## Choix de design (direction « Wax élégant »)
 - Couleurs : fond de page sable `#EFE3CA` avec cartes blanc pur et bordure `#C4AE85` (les cartes ivoire sur ivoire étaient invisibles au soleil), champs bordés `#9C8862` (contraste ≥ 3:1), texte secondaire `#4A514C` ; ivoire `#FBF6EC`, vert profond `#14463A`, jaune safran `#E9A92B`, terre `#B5452B` pour la suppression.
 - Polices : DM Serif Display (titres) et DM Sans (texte), incluses dans `fonts/` (licence OFL).
@@ -52,6 +59,6 @@ Application web installable (PWA) pour que les mamans (la première utilisatrice
 - App : `python3 -m http.server` dans ce dossier, puis ouvrir `http://localhost:8000`.
 
 ## Hors V1 (idées pour plus tard)
-- Une phrase = une seule dépense (« pain 500 et taxi 1000 » n'est pas découpé).
+- Deux montants sans séparateur (« pain 500 taxi 1000 ») restent une seule dépense.
 - Pas de MTN MoMo / Moov Money dans les moyens de paiement.
 - Pas de rappel automatique pour envoyer la copie de secours (seulement « Dernière copie envoyée il y a X jours »).

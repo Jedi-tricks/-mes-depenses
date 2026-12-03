@@ -301,8 +301,9 @@ textarea::placeholder { color: #857B6B; }
 
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20;
-  transform: translateX(-50%); background: var(--texte); color: var(--ivoire);
+  /* Centré sans « transform » : l'animation d'entrée utilise déjà transform */
+  position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 20;
+  background: var(--texte); color: var(--ivoire);
   padding: 12px 20px; border-radius: 99px; font-size: 16px; box-shadow: var(--ombre);
   animation: glisse .4s var(--ressort) both; max-width: calc(100% - 32px); width: max-content; text-align: center;
 }
@@ -384,3 +385,57 @@ textarea::placeholder { color: #857B6B; }
 .barre-bouton[aria-expanded="true"] .barre-haut span::after { content: ' ⌄'; }
 .barre-detail { list-style: none; margin: 8px 0 4px; padding: 6px 0 0 30px; }
 .barre-detail li { display: flex; justify-content: space-between; font-size: 15px; padding: 4px 0; color: var(--texte-doux); }
+
+/* ---------- Questions quand une information manque ---------- */
+/* La case qui manque est en safran : l'œil la trouve tout de suite */
+.puce.manque, .recap-qui.manque, .recap-quoi.manque { border-color: #D9A93F; background: var(--safran-pale); }
+.question { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--blanc); border: 2px solid #D9A93F; }
+.question-titre { margin: 0 0 10px; font-weight: 700; font-size: 19px; color: var(--vert); }
+.question .lien-centre { margin-top: 8px; }
+.a-completer { color: #8A5A00; font-weight: 600; white-space: nowrap; }
+.a-completer-carte { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.a-completer-carte p { margin: 0; }
+
+/* ---------- Plusieurs dépenses : le récapitulatif ---------- */
+.recap-icone { font-size: 32px; line-height: 1; }
+.recap { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.recap-ligne {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px;
+  background: var(--blanc); border: 1.5px solid var(--bord); border-radius: 18px; padding: 8px;
+}
+.recap-ligne button { border: 1.5px solid transparent; background: none; border-radius: 12px; text-align: left; font: inherit; color: inherit; }
+.recap-quoi { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px; }
+.recap-quoi .pastille { width: 38px; height: 38px; font-size: 19px; border-radius: 11px; }
+.recap-nom { display: flex; flex-direction: column; min-width: 0; }
+.recap-nom strong { font-size: 16px; }
+.recap-nom small { font-size: 13px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recap-montant { font-weight: 700; font-size: 18px; padding: 4px 8px; white-space: nowrap; }
+.recap-qui { grid-column: 1 / -1; min-height: 44px; padding: 8px 12px; font-weight: 600; font-size: 16px; background: var(--fond) !important; }
+.recap-qui.manque { background: var(--safran-pale) !important; }
+.conf-total { margin: 12px 2px 0; font-size: 17px; }
+
+/* ---------- Dépôts et retraits : en gris, ce ne sont pas des dépenses ---------- */
+.ligne.mouvement { background: #F6F2EA; border-style: dashed; }
+.ligne.mouvement .ligne-montant { color: var(--texte-doux); font-weight: 600; }
+.pastille-mouvement { background: #E6DFD2; color: var(--texte-doux); font-size: 22px; }
+
+/* ---------- Vérification des soldes ---------- */
+.verif { background: var(--safran-pale); border-color: #D9A93F; }
+.verif-titre { margin: 0 0 6px; font-size: 19px; color: var(--vert); }
+.verif-texte { margin: 0 0 12px; font-size: 17px; }
+.verif .champ-montant { margin-bottom: 4px; }
+.verif-actions { display: grid; gap: 10px; margin-top: 12px; }
+.verif-actions .lien { justify-self: center; }
+.feuille .verif { background: none; }
+.carte-aide { margin: -6px 0 10px; font-size: 15px; color: var(--texte-doux); }
+.comptes { list-style: none; margin: 0; padding: 0; }
+.compte-ligne {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+  padding: 12px 0; border-top: 1px solid #E6DCC8;
+}
+.compte-ligne:first-child { border-top: 0; }
+.compte-nom { font-weight: 700; font-size: 17px; }
+.compte-solde { font-size: 18px; text-align: right; }
+.compte-infos { font-size: 14px; color: var(--texte-doux); }
+.compte-ligne .bouton { grid-column: 2; grid-row: 2; justify-self: end; }
+.compte-ligne .compte-infos:nth-child(2) { grid-row: 2; }

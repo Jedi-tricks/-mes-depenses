@@ -79,6 +79,9 @@
       <!-- Carte de confirmation, affichée juste après l'enregistrement -->
       <div id="confirmation" class="carte confirmation" hidden aria-live="polite"></div>
 
+      <!-- Vérification du solde Wave / Orange Money (de temps en temps) -->
+      <div id="carte-compte" class="carte verif" hidden aria-live="polite"></div>
+
       <div class="titre-liste">
         <h2>Aujourd'hui</h2>
         <span id="compte-jour" class="compte"></span>
@@ -95,6 +98,12 @@
         <button id="mois-suivant" class="rond" type="button" aria-label="Mois suivant">›</button>
       </div>
 
+      <!-- Les lignes où il manque le paiement, la catégorie ou le compte -->
+      <div id="a-completer" class="carte rappel a-completer-carte" hidden>
+        <p id="a-completer-texte"></p>
+        <button id="bouton-completer" class="bouton bouton-principal petit" type="button">Compléter</button>
+      </div>
+
       <div class="carte">
         <h3>Par catégorie</h3>
         <div id="astuce-suivi"></div>
@@ -105,6 +114,12 @@
       <div class="carte">
         <h3>Par moyen de paiement</h3>
         <ul id="paiements" class="paiements"></ul>
+      </div>
+
+      <div class="carte">
+        <h3>Mes comptes</h3>
+        <p class="carte-aide">Ce qu'il te reste, d'après ce que tu as noté. Le liquide n'est pas suivi.</p>
+        <ul id="comptes" class="comptes"></ul>
       </div>
 
       <div class="carte">

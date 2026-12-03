@@ -117,10 +117,16 @@
       'Tontine': ['!tontine'],
       'Épargne': ['!epargne', 'economies', 'mettre de cote', 'compte epargne'],
       _famille: []
+    },
+    // Les frais d'un retrait ou d'un transfert Wave / Orange Money SONT des dépenses
+    'Autre': {
+      'Frais de transfert': ['frais', 'commission', 'frais de retrait', 'frais de transfert', 'frais d envoi',
+        'frais de depot', 'frais wave', 'frais om', 'frais orange money'],
+      _famille: []
     }
   };
 
-  const CATEGORIES = Object.keys(FAMILLES).concat(['Autre']);
+  const CATEGORIES = Object.keys(FAMILLES);   // « Autre » est la dernière
   const SOUS_CATEGORIES = {};
   CATEGORIES.forEach(function (f) {
     SOUS_CATEGORIES[f] = FAMILLES[f] ? Object.keys(FAMILLES[f]).filter(k => k !== '_famille') : [];
@@ -320,7 +326,8 @@
     let famille = 'Autre', meilleur = 0;
     Object.keys(scoresF).forEach(function (f) {
       const sc = scoresF[f];
-      if (sc > meilleur || (sc === meilleur && premiereF[f] < premiereF[famille])) { famille = f; meilleur = sc; }
+      const egalite = sc === meilleur && (famille === 'Autre' || (f !== 'Autre' && premiereF[f] < premiereF[famille]));
+      if (sc > meilleur || egalite) { famille = f; meilleur = sc; }
     });
     // La sous-catégorie : la mieux notée DANS la famille choisie
     let sous = null, meilleurS = 0, posS = Infinity;
@@ -330,7 +337,7 @@
       const v = scoresS[cle];
       if (v.points > meilleurS || (v.points === meilleurS && v.pos < posS)) { sous = morceaux[1]; meilleurS = v.points; posS = v.pos; }
     });
-    return { famille: famille, sous: sous };
+    return { famille: famille, sous: sous, trouve: meilleur > 0 };
   }
 
   /* ---------- 6. Apprendre d'une correction ---------- */
@@ -343,21 +350,129 @@
     });
   }
 
-  /* ---------- 7. La fonction principale ---------- */
+  /* ---------- 7. Dépôts et retraits (des « mouvements », pas des dépenses) ---------- */
 
+  // Les comptes d'où l'argent peut venir ou aller
+  const COMPTES = ['Wave', 'Orange Money', 'Banque ou autre'];
+
+  // Renvoie 'depot', 'retrait' ou null.
+  // Quand elle retire 20 000 F de Wave, elle n'a rien dépensé : l'argent change de poche.
+  function trouverMouvement(texte) {
+    const t = ' ' + nettoyer(texte) + ' ';
+    // « 500 de frais de retrait » : les frais, eux, sont une vraie dépense
+    if (/ (frais|commission|commissions) /.test(t)) return null;
+    if (/ (retrait|retraits|retire|retirer|retiree|retirees|retires) /.test(t)) return 'retrait';
+    // « dépôt de pain » est une boulangerie, pas un dépôt d'argent
+    if (/ (depot|depots|depose|deposer|deposee|deposes) /.test(t) &&
+        !/ depot de (pain|gaz|bois|ciment|boisson|boissons|charbon) /.test(t)) return 'depot';
+    const compte = '(mon |ma |le |du |de |d )?(compte )?(wave|om|orange money)';
+    // « recharger mon Wave », « mis 5000 sur mon Wave » (mais pas « recharge 1000 unités par Wave »)
+    if (new RegExp(' (recharge|recharger|rechargee|recharges) ' + compte + ' ').test(t)) return 'depot';
+    if (new RegExp(' (mis|mise|mettre|remis|remettre|ajoute|ajouter|envoye|envoyer) .*sur ' + compte + ' ').test(t)) return 'depot';
+    return null;
+  }
+
+  function trouverCompte(texte) {
+    const p = trouverPaiement(texte);
+    if (p === 'Wave' || p === 'Orange Money') return p;
+    if (p === 'Carte' || / (banque|guichet|gab|distributeur) /.test(' ' + nettoyer(texte) + ' ')) return 'Banque ou autre';
+    return null;
+  }
+
+  /* ---------- 8. Plusieurs dépenses dans une seule phrase ---------- */
+
+  // « pain 500, taxi 1000 et unités 2000 » -> ["pain 500", "taxi 1000", "unités 2000"]
+  // On coupe sur les virgules, « et », « puis », « ensuite ». Un morceau sans montant
+  // (« pain et beurre 500 ») est recollé au suivant : ce n'est pas une dépense à part.
+  function decouper(texte) {
+    const brut = String(texte || '').replace(/(\d)[,.](\d{3})(?!\d)/g, '$1$2');   // « 3,000 » n'est pas une coupure
+    const mots = brut.replace(/[,;]/g, ' , ').split(/\s+/).filter(Boolean);
+    const enLettres = (m) => { const n = nettoyer(m); return n && !/^\d+$/.test(n) && estMotNombre(n); };
+    const morceaux = [];
+    let actuel = [], separateur = '';
+    mots.forEach(function (mot, i) {
+      const n = nettoyer(mot);
+      let coupe = mot === ',' || n === 'puis' || n === 'ensuite' || n === 'et';
+      // « vingt et un », « mille et cinq cents » : ce « et » relie deux nombres
+      if (n === 'et' && i > 0 && i + 1 < mots.length && enLettres(mots[i - 1]) && enLettres(mots[i + 1])) coupe = false;
+      if (!coupe) { actuel.push(mot); return; }
+      if (actuel.length) {
+        morceaux.push({ texte: actuel.join(' '), sep: separateur });
+        actuel = []; separateur = mot;
+      } else {
+        // plusieurs coupures d'affilée (« , et puis ») : on les garde ensemble
+        separateur = !separateur ? mot : mot === ',' ? separateur : separateur === ',' ? mot : separateur + ' ' + mot;
+      }
+    });
+    if (actuel.length) morceaux.push({ texte: actuel.join(' '), sep: separateur });
+
+    const coller = (a, b) => a + (b.sep === ',' ? ', ' : b.sep ? ' ' + b.sep + ' ' : ' ') + b.texte;
+    const resultat = [];
+    let enAttente = null;   // un morceau sans montant, qu'on recolle au suivant
+    morceaux.forEach(function (m, i) {
+      const texteM = enAttente ? coller(enAttente.texte, m) : m.texte;
+      const sep = enAttente ? enAttente.sep : m.sep;
+      enAttente = null;
+      if (trouverMontant(texteM) === null) {
+        if (i < morceaux.length - 1) { enAttente = { texte: texteM, sep: sep }; return; }
+        // dernier morceau sans montant (« … et tout en liquide ») : on le recolle au précédent
+        if (resultat.length) { const p = resultat[resultat.length - 1]; p.texte = coller(p.texte, { texte: texteM, sep: sep || ',' }); return; }
+      }
+      resultat.push({ texte: texteM, sep: sep });
+    });
+    return resultat.length ? resultat.map(m => m.texte) : [String(texte || '').trim()];
+  }
+
+  // « … tout en liquide », « tout payé par Wave » : un paiement pour toutes les dépenses
+  function trouverPaiementGlobal(texte) {
+    const m = nettoyer(texte).match(/(^| )(tout|tous|toutes)( .*)$/);
+    if (!m) return null;
+    const p = trouverPaiement(m[3]);
+    return p === 'Non précisé' ? null : p;
+  }
+
+  /* ---------- 9. Les fonctions principales ---------- */
+
+  // Une seule dépense (ou un seul mouvement)
   function analyser(texte, motsAppris) {
     const cat = trouverCategorie(texte, motsAppris);
-    return {
+    const r = {
       montant: trouverMontant(texte),
       categorie: cat.famille,
       sousCategorie: cat.sous,
-      paiement: trouverPaiement(texte)
+      categorieTrouvee: cat.trouve,
+      paiement: trouverPaiement(texte),
+      type: 'depense'
     };
+    const mvt = trouverMouvement(texte);
+    if (mvt) { r.type = mvt; r.compte = trouverCompte(texte); }
+    return r;
+  }
+
+  // Toute la phrase : renvoie une liste (une case par dépense ou mouvement)
+  function analyserTout(texte, motsAppris) {
+    const resultats = decouper(texte).map(function (morceau) {
+      const r = analyser(morceau, motsAppris);
+      r.texte = morceau;
+      return r;
+    });
+    if (resultats.length === 1) { resultats[0].texte = String(texte).trim(); return resultats; }
+    const global = trouverPaiementGlobal(texte);
+    resultats.forEach(function (r) {
+      if (r.type === 'depense' && r.paiement === 'Non précisé' && global) r.paiement = global;
+      if (r.type !== 'depense' && !r.compte && (global === 'Wave' || global === 'Orange Money')) r.compte = global;
+    });
+    // « retrait 20000 sur Wave et 500 de frais » : les frais sont pris sur le même compte
+    const mouvement = resultats.find(r => r.type !== 'depense' && (r.compte === 'Wave' || r.compte === 'Orange Money'));
+    resultats.forEach(function (r) {
+      if (mouvement && r.type === 'depense' && r.paiement === 'Non précisé' && r.sousCategorie === 'Frais de transfert') r.paiement = mouvement.compte;
+    });
+    return resultats;
   }
 
   const Detection = {
-    CATEGORIES, SOUS_CATEGORIES, ANCIENS_NOMS, PAIEMENTS, analyser, trouverMontant, trouverCategorie,
-    trouverPaiement, motsAApprendre, nettoyer
+    CATEGORIES, SOUS_CATEGORIES, ANCIENS_NOMS, PAIEMENTS, COMPTES, analyser, analyserTout, decouper,
+    trouverMontant, trouverCategorie, trouverPaiement, trouverMouvement, motsAApprendre, nettoyer
   };
   global.Detection = Detection;
   if (typeof module !== 'undefined' && module.exports) module.exports = Detection;

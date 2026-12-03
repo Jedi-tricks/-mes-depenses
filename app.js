@@ -24,6 +24,11 @@
     'Autre':                 { emoji: '✨', couleur: '#8A8174' }
   };
   const EMOJI_PAIEMENT = { 'Liquide': '💵', 'Wave': '🌊', 'Orange Money': '🟠', 'Carte': '💳', 'Non précisé': '❔' };
+  const EMOJI_COMPTE = { 'Wave': '🌊', 'Orange Money': '🟠', 'Banque ou autre': '🏦' };
+  const EMOJI_TYPE = { 'Dépôt': '⬇️', 'Retrait': '⬆️' };
+  const NOM_TYPE = { depot: 'Dépôt', retrait: 'Retrait', ajustement: 'Correction du solde' };
+  // Les comptes dont l'app estime le solde (pas le liquide : personne ne compte ses billets au franc près)
+  const COMPTES_SUIVIS = ['Wave', 'Orange Money'];
 
   /* ---------- Petits outils ---------- */
 
@@ -34,6 +39,13 @@
   const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   // « Nourriture › Repas dehors », ou seulement « Nourriture » s'il n'y a pas de sous-catégorie
   const libelleCat = (d) => d.categorie + (d.sousCategorie ? ' › ' + d.sousCategorie : '');
+  // Un dépôt, un retrait ou une correction de solde n'est PAS une dépense : on ne le compte pas dans les totaux
+  const estDepense = (d) => !d.type || d.type === 'depense';
+  const estMouvement = (d) => d.type === 'depot' || d.type === 'retrait';
+  const manque = (d, quoi) => (d.manque || []).indexOf(quoi) >= 0;
+  const aCompleter = (d) => (d.manque || []).length > 0;
+  function retirerManque(d, quoi) { d.manque = (d.manque || []).filter(m => m !== quoi); }
+  const ton = (c) => c === 'Banque ou autre' ? 'ta banque' : 'ton ' + c;   // « ton Wave », « ton Orange Money »
   function pastille(cat) {
     const s = STYLE_CATEGORIE[cat] || STYLE_CATEGORIE.Autre;
     return '<span class="pastille" style="background:' + s.couleur + '22">' + s.emoji + '</span>';
@@ -44,6 +56,9 @@
   let depenses = [];        // toutes les dépenses, la plus récente d'abord
   let motsAppris = {};      // { "pain": "Nourriture/marché", ... }
   let derniere = null;      // la dépense qu'on vient d'enregistrer
+  let groupe = null;        // les dépenses enregistrées ensemble (« pain 500 et taxi 1000 »)
+  let recap = null;         // plusieurs dépenses comprises, pas encore enregistrées
+  let verif = null;         // la vérification de solde affichée ({ compte, raison, etape })
   let moisAffiche = new Date(); moisAffiche.setDate(1);
   let minuterieConfirmation = null;
   let reglages = {};        // prénom, proche, astuces déjà vues… (gardés sur le téléphone)
@@ -67,6 +82,7 @@
     // Ouverte depuis le raccourci « Dicter une dépense » : on écoute tout de suite
     if (!reglages.accueilFait) { ouvrirAccueil(); return; }
     verifierRappelCopie();
+    proposerVerification([]);
     if (new URLSearchParams(location.search).has('dicter')) {
       history.replaceState(null, '', location.pathname);
       demarrerEcoute();
@@ -97,26 +113,40 @@
 
   /* ---------- Écran « Aujourd'hui » ---------- */
 
+  // Les lignes du jour : dépenses et mouvements (les corrections de solde restent cachées)
   function depensesDuJour() {
     const auj = new Date();
-    return depenses.filter(d => memeJour(new Date(d.date), auj));
+    return depenses.filter(d => d.type !== 'ajustement' && memeJour(new Date(d.date), auj));
   }
 
-  function afficherJour(idNouvelle) {
+  function afficherJour(idsNouveaux) {
+    const nouveaux = [].concat(idsNouveaux || []);
     const liste = depensesDuJour();
-    const total = liste.reduce((s, d) => s + d.montant, 0);
+    const vraies = liste.filter(estDepense);
+    const total = vraies.reduce((s, d) => s + d.montant, 0);
     $('bandeau-libelle').textContent = "Dépensé aujourd'hui";
     changerTotal(total);
-    $('compte-jour').textContent = liste.length ? liste.length + (liste.length > 1 ? ' dépenses' : ' dépense') : '';
+    $('compte-jour').textContent = vraies.length ? vraies.length + (vraies.length > 1 ? ' dépenses' : ' dépense') : '';
     $('vide-jour').hidden = liste.length > 0;
-    $('liste-jour').innerHTML = liste.map(d => ligneHTML(d, d.id === idNouvelle)).join('');
+    $('liste-jour').innerHTML = liste.map(d => ligneHTML(d, nouveaux.indexOf(d.id) >= 0)).join('');
   }
 
   function ligneHTML(d, nouvelle) {
+    if (estMouvement(d)) {
+      // Un mouvement est affiché en gris : ce n'est pas une dépense
+      return '<li><button class="ligne mouvement' + (nouvelle ? ' nouvelle' : '') + '" data-id="' + d.id + '" type="button">' +
+        '<span class="pastille pastille-mouvement" aria-hidden="true">⇄</span>' +
+        '<span class="ligne-milieu"><p class="ligne-texte">' + NOM_TYPE[d.type] + (d.compte ? ' · ' + echapper(d.compte) : '') + '</p>' +
+        '<p class="ligne-infos">' + heure(d.date) + ' · pas une dépense' + (aCompleter(d) ? ' · <span class="a-completer">❔ à compléter</span>' : '') + '</p></span>' +
+        '<span class="ligne-montant">' + ecrireF(d.montant) + '</span></button></li>';
+    }
     return '<li><button class="ligne' + (nouvelle ? ' nouvelle' : '') + '" data-id="' + d.id + '" type="button">' +
       pastille(d.categorie) +
       '<span class="ligne-milieu"><p class="ligne-texte">' + echapper(d.texte || d.categorie) + '</p>' +
-      '<p class="ligne-infos">' + heure(d.date) + ' · ' + echapper(d.sousCategorie || d.categorie) + ' · ' + echapper(d.paiement) + '</p></span>' +
+      '<p class="ligne-infos">' + heure(d.date) + ' · ' +
+        (manque(d, 'categorie') ? '' : echapper(d.sousCategorie || d.categorie) + ' · ') +
+        (manque(d, 'paiement') ? '' : echapper(d.paiement)) +
+        (aCompleter(d) ? '<span class="a-completer">❔ à compléter</span>' : '') + '</p></span>' +
       '<span class="ligne-montant">' + ecrireF(d.montant) + '</span></button></li>';
   }
 
@@ -142,39 +172,146 @@
 
   // Commun à la voix et au clavier : comprendre la phrase puis enregistrer
   async function traiterTexte(texte) {
-    const resultat = Detection.analyser(texte, motsAppris);
-    if (modeEssai) { afficherResultatEssai(texte, resultat); return; }
-    if (!resultat.montant) {
+    if (modeEssai) { afficherResultatEssai(texte, Detection.analyser(texte, motsAppris)); return; }
+    const fiches = Detection.analyserTout(texte, motsAppris).map(versFiche);
+    // Plusieurs dépenses dans la même phrase : on montre d'abord le récapitulatif
+    if (fiches.length > 1) { recap = { texte: texte, fiches: fiches }; afficherRecap(); return; }
+    const f = fiches[0];
+    if (!f.montant) {
       // Pas de montant trouvé : on le demande avant d'enregistrer
-      demanderMontant(texte, async (montant) => { resultat.montant = montant; await sauver(texte, resultat); });
+      demanderMontant(texte, async (montant) => { f.montant = montant; await sauver([f]); });
       return;
     }
-    await sauver(texte, resultat);
+    await sauver([f]);
   }
 
-  async function sauver(texte, resultat) {
-    const fiche = await Stockage.ajouter({
-      texte: texte, montant: resultat.montant, categorie: resultat.categorie,
-      sousCategorie: resultat.sousCategorie, paiement: resultat.paiement
-    });
-    depenses.unshift(fiche);
+  // Ce que la détection a compris -> la fiche qu'on garde sur le téléphone.
+  // « manque » liste ce qu'il faudra lui demander (paiement, catégorie, compte).
+  function versFiche(r) {
+    if (r.type === 'depot' || r.type === 'retrait') {
+      return { type: r.type, texte: r.texte, montant: r.montant, compte: r.compte || null, manque: r.compte ? [] : ['compte'] };
+    }
+    const f = { texte: r.texte, montant: r.montant, categorie: r.categorie, sousCategorie: r.sousCategorie, paiement: r.paiement, manque: [] };
+    if (!r.categorieTrouvee) f.manque.push('categorie');
+    if (r.paiement === 'Non précisé') f.manque.push('paiement');
+    return f;
+  }
+
+  async function sauver(fiches, silencieux) {
+    const enregistrees = [];
+    const base = Date.now();
+    for (let i = 0; i < fiches.length; i++) {
+      // Quelques millisecondes d'écart : elles gardent l'ordre où elle les a dites
+      const f = Object.assign({ date: new Date(base + i).toISOString() }, fiches[i]);
+      const fiche = await Stockage.ajouter(f);
+      depenses.unshift(fiche);
+      enregistrees.push(fiche);
+    }
+    depenses.sort((a, b) => a.date < b.date ? 1 : -1);
     $('texte').value = '';
     $('texte').blur();
     if (navigator.vibrate) navigator.vibrate(30);
-    derniere = fiche;
-    afficherJour(fiche.id);
-    afficherConfirmation(fiche);
+    afficherJour(enregistrees.map(f => f.id));
+    if (silencieux) { toast(enregistrees.length + ' dépenses enregistrées'); return; }
+    if (enregistrees.length === 1) {
+      derniere = enregistrees[0]; groupe = null;
+      afficherConfirmation(derniere);
+      if (!aCompleter(derniere)) proposerVerification(enregistrees);
+    } else {
+      derniere = null; groupe = enregistrees;
+      afficherConfirmationGroupe(enregistrees);
+      proposerVerification(enregistrees);
+    }
   }
 
-  // Le bouton « Annuler » de la confirmation : on retire la dépense qu'on vient d'ajouter
+  // Le bouton « Annuler » de la confirmation : on retire ce qu'on vient d'ajouter
   async function annulerDerniere() {
-    const id = derniere.id;
-    await Stockage.supprimer(id);
-    depenses = depenses.filter(x => x.id !== id);
-    derniere = null;
+    const ids = groupe ? groupe.map(d => d.id) : [derniere.id];
+    for (const id of ids) await Stockage.supprimer(id);
+    depenses = depenses.filter(x => ids.indexOf(x.id) < 0);
+    derniere = null; groupe = null;
     $('confirmation').hidden = true;
     afficherJour();
-    toast('Dépense annulée');
+    toast(ids.length > 1 ? 'Dépenses annulées' : 'Annulé');
+  }
+
+  // Avant une nouvelle dictée, on range la carte. Un récapitulatif pas encore validé
+  // est enregistré quand même (les cases « ❔ » resteront à compléter) : rien n'est perdu.
+  function rangerConfirmation() {
+    if (recap) { const r = recap; recap = null; sauver(r.fiches, true); }
+    $('confirmation').hidden = true;
+  }
+
+  /* ---------- Plusieurs dépenses d'un coup : le récapitulatif ---------- */
+
+  function afficherRecap() {
+    const el = $('confirmation');
+    const n = recap.fiches.length;
+    const reste = recap.fiches.filter(aCompleter).length;
+    el.innerHTML =
+      '<div class="conf-entete">' +
+        '<span class="recap-icone" aria-hidden="true">🧾</span>' +
+        '<div><p class="conf-titre">J\'ai compris ' + n + ' dépenses</p><p class="conf-sous">Vérifie, puis enregistre</p></div>' +
+      '</div>' +
+      '<ul class="recap">' + recap.fiches.map((f, i) => {
+        const mvt = estMouvement(f);
+        const quoi = mvt ? '<span class="pastille pastille-mouvement" aria-hidden="true">⇄</span><span class="recap-nom"><strong>' + NOM_TYPE[f.type] + '</strong><small>pas une dépense</small></span>'
+          : pastille(manque(f, 'categorie') ? 'Autre' : f.categorie) + '<span class="recap-nom"><strong>' +
+            (manque(f, 'categorie') ? '❔ C\'est pour quoi ?' : echapper(f.sousCategorie || f.categorie)) + '</strong><small>« ' + echapper(f.texte) + ' »</small></span>';
+        const qui = mvt
+          ? (manque(f, 'compte') ? '❔ Quel compte ?' : EMOJI_COMPTE[f.compte] + ' ' + echapper(f.compte))
+          : (manque(f, 'paiement') ? '❔ Payé comment ?' : EMOJI_PAIEMENT[f.paiement] + ' ' + echapper(f.paiement));
+        const champQui = mvt ? 'compte' : 'paiement';
+        return '<li class="recap-ligne">' +
+          '<button class="recap-quoi' + (manque(f, 'categorie') ? ' manque' : '') + '" data-i="' + i + '" data-champ="' + (mvt ? 'type' : 'categorie') + '" type="button">' + quoi + '</button>' +
+          '<button class="recap-montant" data-i="' + i + '" data-champ="montant" type="button">' + ecrireF(f.montant) + '</button>' +
+          '<button class="recap-qui' + (manque(f, champQui) ? ' manque' : '') + '" data-i="' + i + '" data-champ="' + champQui + '" type="button">' + qui + '</button>' +
+          '</li>';
+      }).join('') + '</ul>' +
+      '<p class="conf-aide">' + (reste ? 'Touche les ❔ pour répondre, ou complète plus tard.' : 'Une erreur ? Touche la case à corriger.') + '</p>' +
+      '<div class="actions"><button class="bouton bouton-principal recap-ok" type="button">Tout enregistrer</button></div>' +
+      '<button class="lien lien-centre recap-une" type="button">En fait, c\'est une seule dépense</button>' +
+      '<button class="conf-annuler recap-annuler" type="button">Annuler</button>';
+    el.hidden = false;
+    clearTimeout(minuterieConfirmation);   // pas de disparition automatique : elle doit valider
+    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+  }
+
+  function clicRecap(e) {
+    if (e.target.closest('.recap-ok')) { const r = recap; recap = null; sauver(r.fiches); return true; }
+    if (e.target.closest('.recap-annuler')) { recap = null; $('confirmation').hidden = true; toast('Rien n\'a été enregistré'); return true; }
+    if (e.target.closest('.recap-une')) {
+      // Mauvais découpage : on garde toute la phrase comme une seule dépense
+      const texte = recap.texte; recap = null;
+      const f = versFiche(Object.assign(Detection.analyser(texte, motsAppris), { texte: texte }));
+      if (!f.montant) demanderMontant(texte, async (m) => { f.montant = m; await sauver([f]); });
+      else sauver([f]);
+      return true;
+    }
+    const b = e.target.closest('[data-champ]');
+    if (b && b.dataset.i !== undefined) {
+      corrigerChamp(recap.fiches[Number(b.dataset.i)], b.dataset.champ, async () => { if (recap) afficherRecap(); });
+      return true;
+    }
+    return false;
+  }
+
+  function afficherConfirmationGroupe(fiches) {
+    const el = $('confirmation');
+    const vraies = fiches.filter(estDepense);
+    const reste = fiches.filter(aCompleter).length;
+    el.innerHTML =
+      '<div class="conf-entete">' +
+        '<svg class="coche" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20"/><path d="M12 20.5l5.5 5.5L28.5 15"/></svg>' +
+        '<div><p class="conf-titre">' + fiches.length + (vraies.length === fiches.length ? ' dépenses' : ' lignes') + ' enregistrées</p><p class="conf-sous">C\'est gardé sur ton téléphone</p></div>' +
+        '<button class="conf-fermer" type="button" aria-label="Fermer">×</button>' +
+      '</div>' +
+      '<p class="conf-total">Total dépensé : <strong>' + ecrireF(vraies.reduce((s, d) => s + d.montant, 0)) + '</strong></p>' +
+      (reste ? '<p class="conf-aide">❔ ' + reste + (reste > 1 ? ' lignes sont' : ' ligne est') + ' à compléter : touche-les dans la liste ci-dessous, ou plus tard dans Suivi.</p>' : '') +
+      '<button class="conf-annuler" type="button">Annuler tout</button>';
+    el.hidden = false;
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    relancerMinuterie();
   }
 
   /* ---------- La voix : appuyer et maintenir ---------- */
@@ -253,7 +390,7 @@
   function demarrerEcoute() {
     if (!Reconnaissance) { modeTexte('La dictée n\'est pas disponible sur ce navigateur. Écris ta dépense :'); return; }
     if (!navigator.onLine) { modeTexte('Pas de connexion internet pour la dictée. Écris ta dépense :'); return; }
-    $('confirmation').hidden = true;
+    rangerConfirmation();
     session = {
       mode: 'maintien', actif: true, ecoute: false, debut: 0,
       textePrecedent: '', texteActuel: '', provisoire: '', rec: null, erreur: null
@@ -392,33 +529,97 @@
 
   /* ---------- Carte de confirmation ---------- */
 
+  // La question posée DANS la carte quand une information manque (une à la fois)
+  function questionHTML(d) {
+    const q = (d.manque || [])[0];
+    if (!q) return '';
+    if (q === 'categorie') {
+      return '<div class="question" data-question="categorie"><p class="question-titre">C\'est pour quoi ?</p>' +
+        boutonsChoix(Detection.CATEGORIES, null, true) + '</div>';
+    }
+    if (q === 'paiement') {
+      return '<div class="question" data-question="paiement"><p class="question-titre">Payé comment ?</p>' +
+        boutonsChoix(['Liquide', 'Wave', 'Orange Money', 'Carte'], null, false) +
+        '<button class="lien lien-centre" data-valeur="Non précisé" type="button">Je ne sais plus</button></div>';
+    }
+    return '<div class="question" data-question="compte"><p class="question-titre">' +
+      (d.type === 'retrait' ? 'Retiré d\'où ?' : 'Déposé sur quel compte ?') + '</p>' +
+      boutonsChoix(Detection.COMPTES, null, EMOJI_COMPTE) + '</div>';
+  }
+
   function afficherConfirmation(d) {
     const el = $('confirmation');
-    el.innerHTML =
-      '<div class="conf-entete">' +
-        '<svg class="coche" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20"/><path d="M12 20.5l5.5 5.5L28.5 15"/></svg>' +
-        '<div><p class="conf-titre">Enregistré</p><p class="conf-sous">C\'est gardé sur ton téléphone</p></div>' +
-        '<button class="conf-fermer" type="button" aria-label="Fermer">×</button>' +
-      '</div>' +
-      '<div class="puces">' +
-        '<button class="puce montant" data-champ="montant" type="button"><small>Montant <span class="crayon">✎ modifier</span></small><strong>' + ecrireF(d.montant) + '</strong></button>' +
-        '<button class="puce" data-champ="categorie" type="button"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[d.categorie].emoji + ' ' + echapper(d.categorie) + '</strong>' + (d.sousCategorie ? '<span class="puce-sous">' + echapper(d.sousCategorie) + '</span>' : '') + '</button>' +
-        '<button class="puce" data-champ="paiement" type="button"><small>Paiement</small><strong>' + EMOJI_PAIEMENT[d.paiement] + ' ' + echapper(d.paiement) + '</strong></button>' +
-      '</div>' +
-      (astuce('corriger', 'Si quelque chose est faux, <strong>touche la case</strong> pour corriger. Je retiendrai pour la prochaine fois.')
-        || '<p class="conf-aide">Une erreur ? Touche la case à corriger.</p>') +
-      '<button class="conf-annuler" type="button">Annuler cette dépense</button>';
+    const question = questionHTML(d);
+    const coche = '<svg class="coche" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20"/><path d="M12 20.5l5.5 5.5L28.5 15"/></svg>';
+    const puceMontant = '<button class="puce montant" data-champ="montant" type="button"><small>Montant <span class="crayon">✎ modifier</span></small><strong>' + ecrireF(d.montant) + '</strong></button>';
+    if (estMouvement(d)) {
+      el.innerHTML =
+        '<div class="conf-entete">' + coche +
+          '<div><p class="conf-titre">Noté comme ' + NOM_TYPE[d.type].toLowerCase() + '</p><p class="conf-sous">Ce n\'est pas une dépense : ton argent change juste de poche</p></div>' +
+          '<button class="conf-fermer" type="button" aria-label="Fermer">×</button>' +
+        '</div>' +
+        '<div class="puces">' + puceMontant +
+          '<button class="puce" data-champ="type" type="button"><small>Type</small><strong>' + EMOJI_TYPE[NOM_TYPE[d.type]] + ' ' + NOM_TYPE[d.type] + '</strong></button>' +
+          '<button class="puce' + (manque(d, 'compte') ? ' manque' : '') + '" data-champ="compte" type="button"><small>Compte</small><strong>' +
+            (d.compte ? EMOJI_COMPTE[d.compte] + ' ' + echapper(d.compte) : '❔ À préciser') + '</strong></button>' +
+        '</div>' + question +
+        '<button class="lien lien-centre conf-convertir" type="button">C\'est une dépense, en fait</button>' +
+        '<button class="conf-annuler" type="button">Annuler</button>';
+    } else {
+      el.innerHTML =
+        '<div class="conf-entete">' + coche +
+          '<div><p class="conf-titre">Enregistré</p><p class="conf-sous">C\'est gardé sur ton téléphone</p></div>' +
+          '<button class="conf-fermer" type="button" aria-label="Fermer">×</button>' +
+        '</div>' +
+        '<div class="puces">' + puceMontant +
+          '<button class="puce' + (manque(d, 'categorie') ? ' manque' : '') + '" data-champ="categorie" type="button"><small>Catégorie</small><strong>' +
+            (manque(d, 'categorie') ? '❔ À préciser' : STYLE_CATEGORIE[d.categorie].emoji + ' ' + echapper(d.categorie)) + '</strong>' +
+            (d.sousCategorie && !manque(d, 'categorie') ? '<span class="puce-sous">' + echapper(d.sousCategorie) + '</span>' : '') + '</button>' +
+          '<button class="puce' + (manque(d, 'paiement') ? ' manque' : '') + '" data-champ="paiement" type="button"><small>Paiement</small><strong>' +
+            (manque(d, 'paiement') ? '❔ À préciser' : EMOJI_PAIEMENT[d.paiement] + ' ' + echapper(d.paiement)) + '</strong></button>' +
+        '</div>' +
+        (question || astuce('corriger', 'Si quelque chose est faux, <strong>touche la case</strong> pour corriger. Je retiendrai pour la prochaine fois.')
+          || '<p class="conf-aide">Une erreur ? Touche la case à corriger.</p>') +
+        '<button class="conf-annuler" type="button">Annuler cette dépense</button>';
+    }
+    const dejaVisible = !el.hidden && el.dataset.id === d.id;
+    el.dataset.id = d.id;
     el.hidden = false;
-    // On relance l'animation à chaque nouvelle dépense
-    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
-    // On fait défiler l'écran pour qu'elle voie bien la confirmation
-    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    if (!dejaVisible) {
+      // On relance l'animation et on fait défiler l'écran pour qu'elle voie bien la carte
+      el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+      setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    }
     relancerMinuterie();
+  }
+
+  // Elle répond à la question de la carte : on complète la fiche, puis la question suivante
+  async function repondre(d, question, valeur) {
+    if (question === 'categorie') {
+      d.categorie = valeur; d.sousCategorie = null;
+      if (valeur !== 'Autre') await apprendre(d.texte, valeur);
+    } else if (question === 'paiement') d.paiement = valeur;
+    else if (question === 'compte') d.compte = valeur;
+    retirerManque(d, question);
+    if (navigator.vibrate) navigator.vibrate(15);
+    await miseAJour(d);
+    if (!aCompleter(d)) proposerVerification([d]);
+  }
+
+  // « C'est une dépense, en fait » : un mouvement mal compris redevient une dépense
+  async function enDepense(d) {
+    const r = Detection.analyser(d.texte, motsAppris);
+    delete d.type; delete d.compte;
+    Object.assign(d, versFiche(Object.assign(r, { type: 'depense', texte: d.texte, montant: d.montant })));
+    await miseAJour(d);
+    toast('C\'est noté comme une dépense');
   }
 
   function relancerMinuterie() {
     clearTimeout(minuterieConfirmation);
-    minuterieConfirmation = setTimeout(() => { $('confirmation').hidden = true; }, 20000);
+    // Une question en attente laisse plus de temps pour répondre
+    const attente = derniere && aCompleter(derniere) ? 60000 : 20000;
+    minuterieConfirmation = setTimeout(() => { if (!recap) $('confirmation').hidden = true; }, attente);
   }
 
   /* ---------- Feuille du bas (modifier, choisir) ---------- */
@@ -436,40 +637,64 @@
     if (!$('confirmation').hidden) relancerMinuterie();
   }
 
-  function boutonsChoix(liste, actuel, avecPastille) {
+  // Une grille de gros boutons. mode : true = pastille de catégorie, sinon un objet d'emojis
+  // (par défaut ceux des moyens de paiement)
+  function boutonsChoix(liste, actuel, mode) {
+    const emojis = mode && mode !== true ? mode : EMOJI_PAIEMENT;
     return '<div class="choix">' + liste.map(v =>
       '<button type="button" data-valeur="' + echapper(v) + '" class="' + (v === actuel ? 'choisi' : '') + '">' +
-      (avecPastille ? pastille(v) : '<span aria-hidden="true">' + EMOJI_PAIEMENT[v] + '</span>') + echapper(v) + '</button>'
+      (mode === true ? pastille(v) : '<span aria-hidden="true">' + emojis[v] + '</span>') + echapper(v) + '</button>'
     ).join('') + '</div>';
   }
 
-  // Changer un seul champ (depuis la carte de confirmation)
-  function corrigerChamp(d, champ) {
+  // Une feuille avec une liste de choix ; le choix est passé à « suite »
+  function feuilleChoix(titre, d, liste, actuel, mode, suite) {
+    ouvrirFeuille('<h3>' + titre + '</h3><p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(liste, actuel, mode));
+    $('feuille').querySelectorAll('.choix button').forEach(b => b.addEventListener('click', async () => {
+      fermerFeuille();
+      await suite(b.dataset.valeur);
+    }));
+  }
+
+  // Changer un seul champ (depuis la carte de confirmation ou le récapitulatif).
+  // « apres » : ce qu'on fait ensuite (par défaut : enregistrer la modification).
+  function corrigerChamp(d, champ, apres) {
+    apres = apres || miseAJour;
     if (champ === 'montant') {
-      demanderMontant(d.texte, async (m) => { d.montant = m; await miseAJour(d); }, d.montant);
+      demanderMontant(d.texte, async (m) => { d.montant = m; await apres(d); }, d.montant);
       return;
     }
-    if (champ === 'categorie') { choisirCategorie(d); return; }
-    ouvrirFeuille('<h3>Payé comment ?</h3>' +
-      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(Detection.PAIEMENTS, d.paiement, false));
-    $('feuille').querySelectorAll('.choix button').forEach(b => b.addEventListener('click', async () => {
-      d.paiement = b.dataset.valeur;
-      fermerFeuille();
-      await miseAJour(d);
-    }));
+    if (champ === 'categorie') { choisirCategorie(d, apres); return; }
+    if (champ === 'type') {
+      feuilleChoix('Dépôt ou retrait ?', d, ['Dépôt', 'Retrait'], NOM_TYPE[d.type], EMOJI_TYPE, async (v) => {
+        d.type = v === 'Dépôt' ? 'depot' : 'retrait'; await apres(d);
+      });
+      return;
+    }
+    if (champ === 'compte') {
+      feuilleChoix('Quel compte ?', d, Detection.COMPTES, d.compte, EMOJI_COMPTE, async (v) => {
+        d.compte = v; retirerManque(d, 'compte'); await apres(d);
+      });
+      return;
+    }
+    feuilleChoix('Payé comment ?', d, Detection.PAIEMENTS, manque(d, 'paiement') ? null : d.paiement, false, async (v) => {
+      d.paiement = v; retirerManque(d, 'paiement'); await apres(d);
+    });
   }
 
   // Corriger la catégorie en deux temps : 1) la grande famille (déjà enregistrée
   // dès ce tap), 2) si elle veut, la sous-catégorie. Elle peut s'arrêter à l'étape 1.
-  function choisirCategorie(d) {
+  function choisirCategorie(d, apres) {
+    apres = apres || miseAJour;
     ouvrirFeuille('<h3>Quelle catégorie ?</h3>' +
-      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(Detection.CATEGORIES, d.categorie, true));
+      '<p class="sous">« ' + echapper(d.texte) + ' »</p>' + boutonsChoix(Detection.CATEGORIES, manque(d, 'categorie') ? null : d.categorie, true));
     $('feuille').querySelectorAll('.choix button').forEach(b => b.addEventListener('click', async () => {
       const famille = b.dataset.valeur;
-      if (famille !== d.categorie) {
+      if (famille !== d.categorie || manque(d, 'categorie')) {
         d.categorie = famille; d.sousCategorie = null;
+        retirerManque(d, 'categorie');
         await apprendre(d.texte, famille);
-        await miseAJour(d);
+        await apres(d);
       }
       const sous = Detection.SOUS_CATEGORIES[famille] || [];
       if (!sous.length) { fermerFeuille(); return; }
@@ -482,7 +707,7 @@
         d.sousCategorie = bs.dataset.valeur;
         await apprendre(d.texte, famille + ' › ' + d.sousCategorie);
         fermerFeuille();
-        await miseAJour(d);
+        await apres(d);
       }));
       $('sans-precision').addEventListener('click', fermerFeuille);
     }));
@@ -506,6 +731,8 @@
 
   // Fiche complète : montant, catégorie, paiement, texte, et Supprimer
   function ouvrirModification(d) {
+    if (estMouvement(d)) { ouvrirModificationMouvement(d); return; }
+    let toucheCat = false, touchePai = false;
     let categorie = d.categorie, sousCategorie = d.sousCategorie || null, paiement = d.paiement;
     const boutonsSous = (fam) => (Detection.SOUS_CATEGORIES[fam] || []).map(sc =>
       '<button type="button" data-valeur="' + echapper(sc) + '" class="' + (sc === sousCategorie ? 'choisi' : '') + '">' + echapper(sc) + '</button>').join('');
@@ -514,9 +741,9 @@
       '<p class="sous">' + new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + heure(d.date) + '</p>' +
       '<label for="m-montant">Montant (F)</label>' +
       '<input id="m-montant" class="champ-montant" inputmode="numeric" pattern="[0-9]*" value="' + d.montant + '">' +
-      '<label>Catégorie</label><div id="m-cat">' + boutonsChoix(Detection.CATEGORIES, categorie, true) + '</div>' +
+      '<label>Catégorie' + (manque(d, 'categorie') ? ' <span class="a-completer">❔ à choisir</span>' : '') + '</label><div id="m-cat">' + boutonsChoix(Detection.CATEGORIES, manque(d, 'categorie') ? null : categorie, true) + '</div>' +
       '<div id="m-sous" class="choix-sous">' + boutonsSous(categorie) + '</div>' +
-      '<label>Paiement</label><div id="m-pai">' + boutonsChoix(Detection.PAIEMENTS, paiement, false) + '</div>' +
+      '<label>Paiement' + (manque(d, 'paiement') ? ' <span class="a-completer">❔ à choisir</span>' : '') + '</label><div id="m-pai">' + boutonsChoix(Detection.PAIEMENTS, manque(d, 'paiement') ? null : paiement, false) + '</div>' +
       '<label for="m-texte">Ce que tu as dit</label><textarea id="m-texte" rows="2">' + echapper(d.texte) + '</textarea>' +
       '<div class="actions">' +
         '<button id="m-ok" class="bouton bouton-principal" type="button">Enregistrer les changements</button>' +
@@ -534,12 +761,12 @@
     }));
     choisir('m-cat', v => {
       if (v !== categorie) sousCategorie = null;
-      categorie = v;
+      categorie = v; toucheCat = true;
       $('m-sous').innerHTML = boutonsSous(v);
       brancherSous();
     });
     brancherSous();
-    choisir('m-pai', v => paiement = v);
+    choisir('m-pai', v => { paiement = v; touchePai = true; });
     $('m-ok').addEventListener('click', async () => {
       const m = parseInt($('m-montant').value.replace(/\D/g, ''), 10);
       if (!m) { $('m-montant').focus(); return; }
@@ -547,11 +774,17 @@
       if (categorie !== d.categorie || sousCategorie !== (d.sousCategorie || null))
         await apprendre(texte, categorie + (sousCategorie ? ' › ' + sousCategorie : ''));
       Object.assign(d, { montant: m, categorie: categorie, sousCategorie: sousCategorie, paiement: paiement, texte: texte });
+      if (toucheCat) retirerManque(d, 'categorie');
+      if (touchePai) retirerManque(d, 'paiement');
       fermerFeuille();
       await miseAJour(d);
       toast('Modification enregistrée');
     });
-    // Supprimer demande une 2e confirmation, pour éviter les erreurs
+    brancherSuppression(d);
+  }
+
+  // Supprimer demande une 2e confirmation, pour éviter les erreurs
+  function brancherSuppression(d) {
     $('m-suppr').addEventListener('click', async (e) => {
       const b = e.currentTarget;
       if (!b.classList.contains('confirmer')) { b.classList.add('confirmer'); b.textContent = 'Oui, supprimer'; return; }
@@ -560,8 +793,47 @@
       if (derniere && derniere.id === d.id) { derniere = null; $('confirmation').hidden = true; }
       fermerFeuille();
       rafraichir();
-      toast('Dépense supprimée');
+      toast('Supprimé');
     });
+  }
+
+  // La fiche d'un dépôt ou d'un retrait
+  function ouvrirModificationMouvement(d) {
+    let type = d.type, compte = d.compte;
+    ouvrirFeuille(
+      '<h3>Modifier le ' + NOM_TYPE[d.type].toLowerCase() + '</h3>' +
+      '<p class="sous">' + new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + heure(d.date) + ' · pas une dépense</p>' +
+      '<label for="m-montant">Montant (F)</label>' +
+      '<input id="m-montant" class="champ-montant" inputmode="numeric" pattern="[0-9]*" value="' + d.montant + '">' +
+      '<label>Type</label><div id="m-type">' + boutonsChoix(['Dépôt', 'Retrait'], NOM_TYPE[type], EMOJI_TYPE) + '</div>' +
+      '<label>Compte' + (manque(d, 'compte') ? ' <span class="a-completer">❔ à choisir</span>' : '') + '</label><div id="m-compte">' + boutonsChoix(Detection.COMPTES, compte, EMOJI_COMPTE) + '</div>' +
+      '<label for="m-texte">Ce que tu as dit</label><textarea id="m-texte" rows="2">' + echapper(d.texte) + '</textarea>' +
+      '<div class="actions">' +
+        '<button id="m-ok" class="bouton bouton-principal" type="button">Enregistrer les changements</button>' +
+        '<button id="m-depense" class="bouton bouton-secondaire" type="button">C\'est une dépense, en fait</button>' +
+        '<button id="m-suppr" class="bouton bouton-danger" type="button">Supprimer</button>' +
+      '</div>');
+    const choisir = (idBloc, setter) => $(idBloc).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      $(idBloc).querySelectorAll('button').forEach(x => x.classList.remove('choisi'));
+      b.classList.add('choisi'); setter(b.dataset.valeur);
+    }));
+    choisir('m-type', v => { type = v === 'Dépôt' ? 'depot' : 'retrait'; });
+    choisir('m-compte', v => { compte = v; });
+    $('m-ok').addEventListener('click', async () => {
+      const m = parseInt($('m-montant').value.replace(/\D/g, ''), 10);
+      if (!m) { $('m-montant').focus(); return; }
+      Object.assign(d, { montant: m, type: type, compte: compte, texte: $('m-texte').value.trim() || d.texte });
+      if (compte) retirerManque(d, 'compte');
+      fermerFeuille();
+      await miseAJour(d);
+      toast('Modification enregistrée');
+    });
+    $('m-depense').addEventListener('click', async () => {
+      d.texte = $('m-texte').value.trim() || d.texte;
+      fermerFeuille();
+      await enDepense(d);
+    });
+    brancherSuppression(d);
   }
 
   async function miseAJour(d) {
@@ -576,12 +848,219 @@
     await Stockage.ecrireReglage('motsAppris', motsAppris);
   }
 
+  /* ---------- Les soldes Wave et Orange Money ---------- */
+  // L'app ne voit pas ses comptes. Elle ESTIME le solde : le solde qu'elle a donné,
+  // plus les dépôts, moins les retraits et les dépenses payées avec ce compte.
+  // Puis elle lui demande de temps en temps de vérifier dans son app Wave ou Orange Money.
+  //
+  // reglages.comptes = { Wave: { solde, depuis, verifie, passe, reverifier, repousse }, ... }
+  //   solde / depuis : le solde qu'elle a vu, et quand (tout ce qui est noté APRÈS compte)
+  //   verifie        : la dernière fois qu'elle a vérifié
+  //   passe          : elle a préféré ne pas donner son solde
+  //   reverifier     : elle a oublié quelque chose ; on revérifie après sa prochaine dépense
+  //   repousse       : « Plus tard » (on ne redemande pas avant le lendemain)
+
+  const UN_JOUR = 86400000;
+  const comptes = () => (reglages.comptes = reglages.comptes || {});
+  const suivi = (c) => { const i = comptes()[c]; return i && typeof i.solde === 'number' ? i : null; };
+
+  function soldeEstime(c) {
+    const info = suivi(c);
+    if (!info) return null;
+    let s = info.solde;
+    depenses.forEach(d => {
+      if (d.date <= info.depuis) return;
+      if (d.type === 'depot' && d.compte === c) s += d.montant;
+      else if (d.type === 'retrait' && d.compte === c) s -= d.montant;
+      else if (estDepense(d) && d.paiement === c) s -= d.montant;
+    });
+    return s;
+  }
+
+  // Doit-on poser une question sur un compte ? Renvoie { compte, raison } ou null.
+  function verificationAFaire(fiches) {
+    const repousse = (info) => info.repousse && Date.now() - new Date(info.repousse) < UN_JOUR;
+    const concerne = (c) => fiches.some(f => (estMouvement(f) ? f.compte : f.paiement) === c);
+    for (const c of COMPTES_SUIVIS) {
+      const info = comptes()[c];
+      // 1re fois qu'elle parle de ce compte : on demande le solde de départ
+      if (!info) { if (concerne(c)) return { compte: c, raison: 'depart' }; continue; }
+      if (!suivi(c)) continue;
+      // Un solde négatif est impossible : il manque sûrement un dépôt
+      if (soldeEstime(c) < 0 && !repousse(info)) return { compte: c, raison: 'negatif' };
+      if (info.reverifier && concerne(c)) return { compte: c, raison: 'verifier' };
+      // Juste après un dépôt ou un retrait : elle vient de regarder son compte
+      if (fiches.some(f => estMouvement(f) && f.compte === c)) return { compte: c, raison: 'verifier' };
+    }
+    // Sinon, une fois par semaine au maximum, s'il y a eu du mouvement depuis
+    for (const c of COMPTES_SUIVIS) {
+      const info = suivi(c);
+      if (!info) continue;
+      if (Date.now() - new Date(info.verifie) < 7 * UN_JOUR) continue;
+      if (repousse(info)) continue;
+      const activite = depenses.some(d => d.date > info.verifie && ((estMouvement(d) ? d.compte : estDepense(d) && d.paiement) === c));
+      if (activite) return { compte: c, raison: 'semaine' };
+    }
+    return null;
+  }
+
+  function proposerVerification(fiches) {
+    if (modeEssai || (verif && !$('carte-compte').hidden)) return;
+    const v = verificationAFaire(fiches || []);
+    if (!v) return;
+    verif = Object.assign(v, { etape: v.raison === 'negatif' ? 'montant' : 'question', cible: $('carte-compte') });
+    afficherVerif();
+  }
+
+  // Ouvert depuis Suivi (« Vérifier », « Ajouter mon solde ») : dans la feuille du bas
+  function verifierDepuisSuivi(c) {
+    ouvrirFeuille('<div id="verif-feuille" class="verif"></div>');
+    const negatif = suivi(c) && soldeEstime(c) < 0;
+    verif = { compte: c, raison: !suivi(c) ? 'depart' : negatif ? 'negatif' : 'manuel', etape: negatif ? 'montant' : 'question', cible: $('verif-feuille') };
+    afficherVerif();
+  }
+
+  function afficherVerif() {
+    const v = verif, c = v.compte, emoji = EMOJI_COMPTE[c];
+    const estime = soldeEstime(c);
+    const champ = '<input id="champ-solde" class="champ-montant" inputmode="numeric" pattern="[0-9]*" placeholder="0">';
+    let html = '';
+    if (v.raison === 'depart') {
+      html = '<p class="verif-titre">' + emoji + ' <strong>Combien as-tu sur ' + ton(c) + ' en ce moment ?</strong></p>' +
+        '<p class="verif-texte">Regarde dans ton app ' + c + '. Je pourrai ensuite te dire combien il te reste.</p>' + champ +
+        '<div class="verif-actions"><button class="bouton bouton-principal" data-action="depart" type="button">Valider</button>' +
+        '<button class="lien" data-action="passer" type="button">Passer</button></div>';
+    } else if (v.etape === 'question') {
+      html = '<p class="verif-titre">' + emoji + ' <strong>Vérifions ' + ton(c) + '.</strong></p>' +
+        '<p class="verif-texte">D\'après mes calculs, il te reste environ <strong>' + ecrireF(estime) + '</strong>. C\'est ce que tu vois dans ton app ' + c + ' ?</p>' +
+        '<div class="verif-actions"><button class="bouton bouton-principal" data-action="oui" type="button">Oui, c\'est bon</button>' +
+        '<button class="bouton bouton-secondaire" data-action="non" type="button">Non, j\'ai autre chose</button></div>' +
+        (v.raison === 'semaine' ? '<button class="lien lien-centre" data-action="plus-tard" type="button">Plus tard</button>' : '');
+    } else if (v.etape === 'montant') {
+      html = '<p class="verif-titre">' + emoji + ' <strong>' + (v.raison === 'negatif'
+          ? 'Ton ' + c + ' serait à ' + ecrireF(estime) + ' : c\'est impossible.'
+          : 'Combien vois-tu dans ton app ' + c + ' ?') + '</strong></p>' +
+        (v.raison === 'negatif' ? '<p class="verif-texte">Il manque sûrement un dépôt. Combien vois-tu dans ton app ' + c + ' ?</p>' : '') + champ +
+        '<div class="verif-actions"><button class="bouton bouton-principal" data-action="montant" type="button">Valider</button>' +
+        (v.raison === 'negatif' ? '<button class="lien" data-action="plus-tard" type="button">Plus tard</button>' : '') + '</div>';
+    } else if (v.etape === 'ecart') {
+      const ecart = v.vu - estime;
+      html = '<p class="verif-titre">' + emoji + ' <strong>Il y a ' + ecrireF(Math.abs(ecart)) + ' de différence.</strong></p>' +
+        '<p class="verif-texte">Il y a peut-être ' + (ecart < 0 ? 'une dépense oubliée' : 'un dépôt oublié') + '.</p>' +
+        '<div class="verif-actions"><button class="bouton bouton-principal" data-action="ajouter" type="button">Ajouter maintenant</button>' +
+        '<button class="bouton bouton-secondaire" data-action="corriger" type="button">Non, corrige juste le solde</button></div>';
+    }
+    v.cible.innerHTML = html;
+    v.cible.hidden = false;
+    v.cible.onclick = clicVerif;
+    const saisie = v.cible.querySelector('#champ-solde');
+    if (saisie) saisie.addEventListener('keydown', e => { if (e.key === 'Enter') clicVerif({ target: v.cible.querySelector('[data-action="depart"], [data-action="montant"]') }); });
+  }
+
+  async function finirVerif(message) {
+    const v = verif; verif = null;
+    if (v.cible.id === 'carte-compte') { v.cible.hidden = true; v.cible.innerHTML = ''; }
+    else { fermerFeuille(); }
+    await sauverReglages();
+    rafraichir();
+    if (message) toast(message);
+  }
+
+  async function clicVerif(e) {
+    const b = e.target && e.target.closest('[data-action]');
+    if (!b || !verif) return;
+    const v = verif, c = v.compte, info = comptes()[c] || {};
+    const maintenant = new Date().toISOString();
+    const lireSolde = () => {
+      const champ = v.cible.querySelector('#champ-solde');
+      const t = champ.value.replace(/\D/g, '');
+      if (t === '') { champ.focus(); return null; }
+      return parseInt(t, 10);
+    };
+    switch (b.dataset.action) {
+      case 'depart': {
+        const s = lireSolde(); if (s === null) return;
+        comptes()[c] = { solde: s, depuis: maintenant, verifie: maintenant };
+        return finirVerif('C\'est noté pour ' + ton(c));
+      }
+      case 'passer':
+        comptes()[c] = { passe: true };
+        return finirVerif('Tu pourras le faire dans Suivi');
+      case 'oui':
+        Object.assign(info, { verifie: maintenant, reverifier: false, repousse: null });
+        return finirVerif('Merci, tout est juste !');
+      case 'non':
+        v.etape = 'montant'; afficherVerif();
+        setTimeout(() => { const ch = v.cible.querySelector('#champ-solde'); if (ch) ch.focus(); }, 100);
+        return;
+      case 'plus-tard':
+        info.repousse = maintenant;
+        return finirVerif();
+      case 'montant': {
+        const s = lireSolde(); if (s === null) return;
+        if (s === soldeEstime(c)) { Object.assign(info, { verifie: maintenant, reverifier: false }); return finirVerif('Merci, tout est juste !'); }
+        v.vu = s; v.etape = 'ecart'; afficherVerif();
+        return;
+      }
+      case 'ajouter':
+        // Elle dicte ce qu'elle a oublié ; on revérifiera juste après
+        info.reverifier = true;
+        await finirVerif();
+        montrerEcran('jour');
+        if (Reconnaissance) etatMicro('invite', 'Dis ce que tu as oublié, puis on revérifie ' + ton(c));
+        else modeTexte('Écris ce que tu as oublié, puis on revérifie ' + ton(c) + ' :');
+        return;
+      case 'corriger': {
+        // On garde une trace de l'écart (visible dans la copie envoyée), puis on repart du bon solde
+        const estime = soldeEstime(c);
+        const fiche = await Stockage.ajouter({ type: 'ajustement', compte: c, montant: v.vu - estime,
+          texte: 'Solde ' + c + ' corrigé : estimé ' + ecrireF(estime) + ', vu ' + ecrireF(v.vu) });
+        depenses.unshift(fiche);
+        comptes()[c] = { solde: v.vu, depuis: new Date().toISOString(), verifie: new Date().toISOString() };
+        return finirVerif('Solde corrigé');
+      }
+    }
+  }
+
+  // La carte « Mes comptes » de l'écran Suivi
+  function afficherComptes() {
+    $('comptes').innerHTML = COMPTES_SUIVIS.map(c => {
+      const info = suivi(c);
+      if (!info) {
+        return '<li class="compte-ligne"><span class="compte-nom">' + EMOJI_COMPTE[c] + ' ' + c + '</span>' +
+          '<span class="compte-infos">Solde pas encore donné</span>' +
+          '<button class="bouton bouton-secondaire petit" data-compte="' + c + '" type="button">Ajouter mon solde</button></li>';
+      }
+      const jours = Math.floor((Date.now() - new Date(info.verifie)) / UN_JOUR);
+      return '<li class="compte-ligne"><span class="compte-nom">' + EMOJI_COMPTE[c] + ' ' + c + '</span>' +
+        '<strong class="compte-solde">environ ' + ecrireF(soldeEstime(c)) + '</strong>' +
+        '<span class="compte-infos">Vérifié ' + (jours === 0 ? "aujourd'hui" : jours === 1 ? 'hier' : 'il y a ' + jours + ' jours') + '</span>' +
+        '<button class="bouton bouton-secondaire petit" data-compte="' + c + '" type="button">Vérifier</button></li>';
+    }).join('');
+  }
+
+  /* ---------- Les dépenses « à compléter » ---------- */
+
+  function afficherACompleter() {
+    const n = depenses.filter(aCompleter).length;
+    $('a-completer').hidden = n === 0;
+    $('a-completer-texte').innerHTML = '❔ <strong>' + n + (n > 1 ? ' lignes' : ' ligne') + ' à compléter</strong>';
+  }
+
+  function ouvrirACompleter() {
+    const liste = depenses.filter(aCompleter);
+    if (!liste.length) { fermerFeuille(); return; }
+    ouvrirFeuille('<h3>À compléter</h3><p class="sous">Touche une ligne pour répondre</p><ul class="liste">' +
+      liste.map(d => ligneHTML(d)).join('') + '</ul>');
+  }
+
   /* ---------- Écran « Suivi » ---------- */
 
   function afficherSuivi() {
     const debut = new Date(moisAffiche.getFullYear(), moisAffiche.getMonth(), 1);
     const fin = new Date(moisAffiche.getFullYear(), moisAffiche.getMonth() + 1, 1);
-    const duMois = depenses.filter(d => { const t = new Date(d.date); return t >= debut && t < fin; });
+    // Seulement les vraies dépenses : les dépôts et retraits ne sont pas de l'argent dépensé
+    const duMois = depenses.filter(d => { const t = new Date(d.date); return estDepense(d) && t >= debut && t < fin; });
     const total = duMois.reduce((s, d) => s + d.montant, 0);
 
     $('mois-titre').textContent = debut.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -636,6 +1115,8 @@
         ecrireF(l.reduce((s, d) => s + d.montant, 0)) + ' ›</strong></button></li>';
     }).join('') || '<li class="vide">—</li>';
 
+    afficherACompleter();
+    afficherComptes();
     afficherDernierEnvoi();
   }
 
@@ -644,11 +1125,11 @@
   }
 
   function ouvrirJour(cle) {
-    const liste = depenses.filter(d => cleJour(new Date(d.date)) === cle);
+    const liste = depenses.filter(d => d.type !== 'ajustement' && cleJour(new Date(d.date)) === cle);
     if (!liste.length) { fermerFeuille(); return; }
     const titre = new Date(liste[0].date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    ouvrirFeuille('<h3 style="text-transform:capitalize">' + titre + '</h3><p class="sous">Total : ' +
-      ecrireF(liste.reduce((s, d) => s + d.montant, 0)) + '</p><ul class="liste">' + liste.map(d => ligneHTML(d)).join('') + '</ul>');
+    ouvrirFeuille('<h3 style="text-transform:capitalize">' + titre + '</h3><p class="sous">Total dépensé : ' +
+      ecrireF(liste.filter(estDepense).reduce((s, d) => s + d.montant, 0)) + '</p><ul class="liste">' + liste.map(d => ligneHTML(d)).join('') + '</ul>');
   }
 
   /* ---------- Envoyer une copie à un proche (export CSV) ---------- */
@@ -656,10 +1137,14 @@
   function fabriquerCSV() {
     // Le point-virgule ; est le séparateur qu'Excel en français comprend directement
     const cellule = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-    const lignes = [['Date', 'Heure', 'Montant (FCFA)', 'Catégorie', 'Sous-catégorie', 'Paiement', 'Texte dicté'].join(';')];
+    // Type : Dépense, Dépôt, Retrait, ou Correction du solde (l'écart trouvé lors d'une vérification)
+    const lignes = [['Date', 'Heure', 'Type', 'Montant (FCFA)', 'Catégorie', 'Sous-catégorie', 'Paiement ou compte', 'À compléter', 'Texte dicté'].join(';')];
     depenses.slice().reverse().forEach(d => {
       const t = new Date(d.date);
-      lignes.push([cleJour(t), heure(d.date), d.montant, cellule(d.categorie), cellule(d.sousCategorie || ''), cellule(d.paiement), cellule(d.texte)].join(';'));
+      const depense = estDepense(d);
+      lignes.push([cleJour(t), heure(d.date), cellule(depense ? 'Dépense' : NOM_TYPE[d.type]), d.montant,
+        cellule(depense ? d.categorie : ''), cellule(depense ? d.sousCategorie || '' : ''),
+        cellule(depense ? d.paiement : d.compte || ''), cellule(aCompleter(d) ? 'oui' : ''), cellule(d.texte)].join(';'));
     });
     return '﻿' + lignes.join('\r\n'); // ﻿ = les accents s'affichent bien dans Excel
   }
@@ -890,7 +1375,11 @@
     $('passer-essai').addEventListener('click', terminerAccueil);
 
     $('confirmation').addEventListener('click', (e) => {
+      if (recap && clicRecap(e)) return;
       if (e.target.closest('.conf-fermer')) { $('confirmation').hidden = true; return; }
+      const reponse = e.target.closest('.question [data-valeur]');
+      if (reponse && derniere) { repondre(derniere, reponse.closest('.question').dataset.question, reponse.dataset.valeur); return; }
+      if (e.target.closest('.conf-convertir') && derniere) { enDepense(derniere); return; }
       if (e.target.closest('.conf-annuler') && derniere) { annulerDerniere(); return; }
       const puce = e.target.closest('.puce');
       if (puce && derniere) corrigerChamp(derniere, puce.dataset.champ);
@@ -903,7 +1392,9 @@
       if (jour) ouvrirJour(jour.dataset.jour);
     });
     // Quand elle recommence à écrire, on range la confirmation précédente
-    $('texte').addEventListener('focus', () => { $('confirmation').hidden = true; });
+    $('texte').addEventListener('focus', rangerConfirmation);
+    $('comptes').addEventListener('click', (e) => { const b = e.target.closest('[data-compte]'); if (b) verifierDepuisSuivi(b.dataset.compte); });
+    $('bouton-completer').addEventListener('click', ouvrirACompleter);
     const micro = $('bouton-micro');
     micro.addEventListener('pointerdown', doigtPose);
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => micro.addEventListener(t, doigtLeve));
