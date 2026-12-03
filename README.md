@@ -4,6 +4,13 @@ Une petite application pour noter ses dépenses du quotidien **en les disant à 
 
 Elle a été pensée pour une maman à Abidjan, et peut servir à toutes celles et ceux qui veulent savoir où part leur argent.
 
+## L'histoire du projet
+Je ne suis pas développeur. Ma mère avait du mal à suivre ses dépenses du quotidien (en liquide, par Wave, par Orange Money, souvent sans facture). J'ai donc voulu lui faire une app simple, belle et gratuite.
+
+C'est **la toute première app que je crée**, en « vibe coding » avec Claude : je décris ce que je veux, Claude écrit le code et m'explique chaque étape. Tout ça est nouveau pour moi. Je le fais pour m'amuser, pour apprendre et, si possible, pour aider d'autres familles.
+
+Les retours, les idées et les conseils sont les bienvenus. Soyez indulgents avec le débutant 🙂
+
 ## Ce qu'elle fait
 - 🎤 **On touche le micro et on dit sa dépense** : « garba deux mille cinq cents en liquide ».
 - 🧠 L'app trouve toute seule le **montant**, la **catégorie** (Nourriture, Transport, Maison, Crédit et data, Famille, Santé, Perso, Autre) et le **moyen de paiement** (Liquide, Wave, Orange Money, Carte). Elle comprend le vocabulaire ivoirien : woro-woro, Yango, attiéké, CIE, SODECI, unités…
