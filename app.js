@@ -40,7 +40,7 @@
   let derniere = null;      // la dépense qu'on vient d'enregistrer
   let moisAffiche = new Date(); moisAffiche.setDate(1);
   let minuterieConfirmation = null;
-  let reglages = {};        // prénom, proche, bulles déjà vues… (gardés sur le téléphone)
+  let reglages = {};        // prénom, proche, astuces déjà vues… (gardés sur le téléphone)
   let modeEssai = false;    // pendant l'essai guidé, rien n'est enregistré
 
   /* ---------- Démarrage ---------- */
@@ -63,8 +63,9 @@
     if (new URLSearchParams(location.search).has('dicter')) {
       history.replaceState(null, '', location.pathname);
       demarrerEcoute();
+      if (session) session.mode = 'mainslibres';   // pas de doigt posé : on écoute jusqu'au tap
       // Si Chrome exige un tap d'abord, le bouton clignote doucement pour l'inviter
-      setTimeout(() => { if (!ecoute && !derniere) etatMicro('invite', 'Touche le micro et dis ta dépense'); }, 800);
+      setTimeout(() => { if (!session && !derniere) etatMicro('invite', MSG_REPOS); }, 800);
     }
   }
 
@@ -136,9 +137,6 @@
     derniere = fiche;
     afficherJour(fiche.id);
     afficherConfirmation(fiche);
-    // La toute première fois : une bulle explique qu'on peut corriger
-    setTimeout(() => montrerBulle('corriger', document.querySelector('#confirmation .puces'),
-      'Si quelque chose est faux, touche la case pour corriger.'), 900);
   }
 
   // Le bouton « Annuler » de la confirmation : on retire la dépense qu'on vient d'ajouter
@@ -152,26 +150,36 @@
     toast('Dépense annulée');
   }
 
-  /* ---------- La voix : toucher pour parler ---------- */
+  /* ---------- La voix : appuyer et maintenir ---------- */
   // On utilise la reconnaissance vocale de Chrome (gratuite, sans compte).
   // Elle a besoin d'internet : Chrome envoie la voix à Google pour l'écrire en texte.
+  //
+  // Deux façons de parler :
+  //  - « maintien »    : elle garde le doigt sur le micro, l'app écoute tant qu'il est posé,
+  //                      même si elle fait des pauses. Elle relâche : c'est enregistré.
+  //  - « mains libres » : un simple tap (doigt relâché tout de suite). L'app écoute
+  //                      jusqu'au prochain tap, sans se couper pendant les pauses.
 
   const Reconnaissance = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let ecoute = null;          // l'écoute en cours (ou null)
-  let texteFinal = '';
+  const MSG_REPOS = 'Appuie et garde le doigt sur le micro pendant que tu parles';
+  const DUREE_TAP = 500;          // en dessous (ms), un appui est un « tap »
+  const DELAI_FIN = 700;          // on écoute encore un peu après le relâchement
+  const DUREE_MAX = 120000;       // sécurité : 2 minutes maximum
+
+  let session = null;             // l'enregistrement en cours (ou null)
 
   function etatMicro(classe, message) {
     const b = $('bouton-micro');
     b.classList.remove('ecoute', 'reflechit', 'invite');
     if (classe) b.classList.add(classe);
-    b.setAttribute('aria-label', classe === 'ecoute' ? 'Touche pour terminer' : 'Touche pour parler');
+    b.setAttribute('aria-label', classe === 'ecoute' ? 'Termine l\'enregistrement' : 'Appuie pour parler');
     $('micro-etat').textContent = message;
   }
 
   function modeVoix() {
     $('formulaire').hidden = true;
     $('mode-voix').hidden = false;
-    etatMicro('', 'Touche le micro et dis ta dépense');
+    etatMicro('', MSG_REPOS);
   }
 
   function modeTexte(message) {
@@ -183,90 +191,176 @@
     $('texte').focus();
   }
 
-  function basculerEcoute() {
-    if (ecoute) { ecoute.stop(); return; }   // 2e tap : on termine
+  // --- Ce qui se passe quand on pose / lève le doigt ---
+
+  function doigtPose(e) {
+    e.preventDefault();
+    if (session && session.mode === 'mainslibres') { terminerEcoute(); return; }   // 2e tap : fini
+    if (session) return;
     demarrerEcoute();
+    if (session) session.appui = Date.now();
   }
+
+  function doigtLeve() {
+    if (!session || session.mode !== 'maintien' || !session.appui) return;
+    if (Date.now() - session.appui < DUREE_TAP) {
+      // Simple tap : on passe en mains libres, sans couper
+      session.mode = 'mainslibres';
+      if (session.ecoute) etatMicro('ecoute', 'Je t\'écoute… touche le micro quand tu as fini');
+    } else {
+      terminerEcoute();
+    }
+  }
+
+  // Au clavier (accessibilité) : Entrée ou Espace = tap
+  function toucheClavier(e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    if (session) { terminerEcoute(); return; }
+    demarrerEcoute();
+    if (session) session.mode = 'mainslibres';
+  }
+
+  // --- L'enregistrement ---
 
   function demarrerEcoute() {
     if (!Reconnaissance) { modeTexte('La dictée n\'est pas disponible sur ce navigateur. Écris ta dépense :'); return; }
     if (!navigator.onLine) { modeTexte('Pas de connexion internet pour la dictée. Écris ta dépense :'); return; }
-
     $('confirmation').hidden = true;
-    texteFinal = '';
-    const rec = new Reconnaissance();
-    rec.lang = 'fr-FR';
-    rec.interimResults = true;     // affiche les mots pendant qu'elle parle
-    rec.continuous = false;        // s'arrête tout seul quand elle se tait
-    rec.maxAlternatives = 1;
-
-    rec.onstart = () => {
-      clearTimeout(rec._garde);
-      etatMicro('ecoute', 'Je t\'écoute…');
-      $('transcription').hidden = false;
-      $('transcription').innerHTML = '<span class="provisoire">…</span>';
-      if (navigator.vibrate) navigator.vibrate(20);
+    session = {
+      mode: 'maintien', actif: true, ecoute: false, debut: 0,
+      textePrecedent: '', texteActuel: '', provisoire: '', rec: null, erreur: null
     };
-    rec.onresult = (e) => {
-      let provisoire = '';
-      texteFinal = '';
-      for (let i = 0; i < e.results.length; i++) {
-        if (e.results[i].isFinal) texteFinal += e.results[i][0].transcript;
-        else provisoire += e.results[i][0].transcript;
-      }
-      $('transcription').innerHTML = echapper(texteFinal) + '<span class="provisoire">' + echapper(provisoire) + '</span>';
-      rec._dernier = (texteFinal + ' ' + provisoire).trim();
-    };
-    rec.onerror = (e) => {
-      rec._erreur = e.error;
-    };
-    rec.onend = async () => {
-      clearTimeout(rec._garde);
-      ecoute = null;
-      const texte = (texteFinal || rec._dernier || '').trim();
-      const erreur = rec._erreur;
-      if (rec._annule) { $('transcription').hidden = true; return; }
-      if (erreur === 'not-allowed' || erreur === 'service-not-allowed') {
-        etatMicro('', 'Autorise le micro pour dicter');
-        $('transcription').hidden = true;
-        toast('Touche « Autoriser » quand Chrome demande le micro');
-        return;
-      }
-      if (erreur === 'network') { modeTexte('Pas de connexion internet pour la dictée. Écris ta dépense :'); return; }
-      if (!texte) {
-        etatMicro('', 'Je n\'ai rien entendu. Touche et réessaie');
-        $('transcription').hidden = true;
-        return;
-      }
-      etatMicro('reflechit', 'C\'est noté…');
-      await traiterTexte(texte);
-      $('transcription').hidden = true;
-      etatMicro('', 'Touche le micro pour une autre dépense');
-    };
-
-    ecoute = rec;
     // Retour immédiat au toucher : elle voit tout de suite que quelque chose se passe
     etatMicro('reflechit', 'Un instant…');
+    if (navigator.vibrate) navigator.vibrate(20);
     // Garde-fou : si le micro ne démarre pas en 4 secondes, on passe au clavier
-    // (micro bloqué par le navigateur, permission jamais affichée…)
-    rec._garde = setTimeout(() => {
-      if (ecoute !== rec) return;
+    const s = session;
+    s.garde = setTimeout(() => {
+      if (session !== s || s.ecoute) return;
       arreterEcoute(true);
       modeTexte('Le micro ne répond pas sur ce téléphone. Écris ta dépense :');
     }, 4000);
+    lancerReconnaissance(s);
+  }
+
+  // Lance (ou relance) la reconnaissance de Chrome pour la session en cours.
+  // Chrome coupe parfois tout seul après un silence : tant que la session est
+  // active, on relance et on garde le texte déjà dit.
+  function lancerReconnaissance(s) {
+    const rec = new Reconnaissance();
+    rec.lang = 'fr-FR';
+    rec.interimResults = true;   // affiche les mots pendant qu'elle parle
+    rec.continuous = true;       // ne s'arrête PAS aux pauses
+    rec.maxAlternatives = 1;
+    s.rec = rec;
+
+    rec.onstart = () => {
+      if (session !== s) return;
+      clearTimeout(s.garde);
+      if (!s.ecoute) {
+        s.ecoute = true;
+        s.debut = Date.now();
+        s.chrono = setInterval(() => afficherChrono(s), 250);
+        s.limite = setTimeout(() => terminerEcoute(), DUREE_MAX);
+        $('transcription').hidden = false;
+      }
+      etatMicro('ecoute', s.mode === 'mainslibres'
+        ? 'Je t\'écoute… touche le micro quand tu as fini'
+        : 'Je t\'écoute… relâche quand tu as fini');
+      afficherTexteSession(s);
+    };
+    rec.onresult = (e) => {
+      if (session !== s) return;
+      let final = '', provisoire = '';
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) final += e.results[i][0].transcript + ' ';
+        else provisoire += e.results[i][0].transcript;
+      }
+      s.texteActuel = final.trim();
+      s.provisoire = provisoire.trim();
+      afficherTexteSession(s);
+    };
+    rec.onerror = (e) => { s.erreur = e.error; };
+    rec.onend = () => {
+      if (session !== s) return;
+      // On met de côté ce qui a été dit avec cette reconnaissance
+      s.textePrecedent = [s.textePrecedent, s.texteActuel, s.provisoire].filter(Boolean).join(' ').trim();
+      s.texteActuel = ''; s.provisoire = '';
+      const bloquant = ['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].indexOf(s.erreur) >= 0;
+      if (s.actif && !bloquant) {
+        s.erreur = null;
+        setTimeout(() => { if (session === s && s.actif) try { lancerReconnaissance(s); } catch (err) { finirSession(s); } }, 150);
+        return;
+      }
+      finirSession(s);
+    };
     try { rec.start(); }
     catch (err) {
-      clearTimeout(rec._garde);
-      ecoute = null;
+      clearTimeout(s.garde);
+      session = null;
       modeTexte('Le micro n\'a pas pu démarrer. Écris ta dépense :');
     }
   }
 
+  function afficherTexteSession(s) {
+    const base = [s.textePrecedent, s.texteActuel].filter(Boolean).join(' ');
+    $('transcription').innerHTML = (base || s.provisoire)
+      ? echapper(base) + ' <span class="provisoire">' + echapper(s.provisoire) + '</span>'
+      : '<span class="provisoire">…</span>';
+  }
+
+  function afficherChrono(s) {
+    const sec = Math.floor((Date.now() - s.debut) / 1000);
+    $('micro-chrono').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  // Fin demandée (doigt relâché, 2e tap, durée max) : on écoute encore un tout
+  // petit peu pour ne pas perdre les derniers mots, puis on arrête.
+  function terminerEcoute() {
+    const s = session;
+    if (!s || !s.actif) return;
+    s.actif = false;
+    etatMicro('reflechit', 'C\'est noté…');
+    if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+    setTimeout(() => {
+      if (session !== s) return;
+      try { s.rec.stop(); } catch (err) { finirSession(s); }
+    }, DELAI_FIN);
+  }
+
+  async function finirSession(s) {
+    if (session !== s) return;
+    session = null;
+    clearTimeout(s.garde); clearTimeout(s.limite); clearInterval(s.chrono);
+    $('micro-chrono').textContent = '';
+    const texte = s.textePrecedent.trim();
+    if (s.annule) { $('transcription').hidden = true; etatMicro('', MSG_REPOS); return; }
+    if (s.erreur === 'not-allowed' || s.erreur === 'service-not-allowed') {
+      etatMicro('', 'Autorise le micro pour dicter');
+      $('transcription').hidden = true;
+      toast('Touche « Autoriser » quand Chrome demande le micro');
+      return;
+    }
+    if (s.erreur === 'network' && !texte) { modeTexte('Pas de connexion internet pour la dictée. Écris ta dépense :'); return; }
+    if (!texte) {
+      etatMicro('', 'Je n\'ai rien entendu. Garde le doigt appuyé pendant que tu parles');
+      $('transcription').hidden = true;
+      return;
+    }
+    etatMicro('reflechit', 'C\'est noté…');
+    await traiterTexte(texte);
+    $('transcription').hidden = true;
+    etatMicro('', MSG_REPOS);
+  }
+
   function arreterEcoute(annuler) {
-    if (!ecoute) return;
-    ecoute._annule = !!annuler;
-    try { ecoute.abort(); } catch (e) { /* rien */ }
-    ecoute = null;
+    const s = session;
+    if (!s) return;
+    s.actif = false;
+    s.annule = !!annuler;
+    try { s.rec && s.rec.abort(); } catch (e) { /* rien */ }
+    finirSession(s);
   }
 
   /* ---------- Carte de confirmation ---------- */
@@ -284,7 +378,8 @@
         '<button class="puce" data-champ="categorie" type="button"><small>Catégorie</small><strong>' + STYLE_CATEGORIE[d.categorie].emoji + ' ' + echapper(d.categorie).replace('/', '/<wbr>') + '</strong></button>' +
         '<button class="puce" data-champ="paiement" type="button"><small>Paiement</small><strong>' + EMOJI_PAIEMENT[d.paiement] + ' ' + echapper(d.paiement) + '</strong></button>' +
       '</div>' +
-      '<p class="conf-aide">Une erreur ? Touche la case à corriger.</p>' +
+      (astuce('corriger', 'Si quelque chose est faux, <strong>touche la case</strong> pour corriger. Je retiendrai pour la prochaine fois.')
+        || '<p class="conf-aide">Une erreur ? Touche la case à corriger.</p>') +
       '<button class="conf-annuler" type="button">Annuler cette dépense</button>';
     el.hidden = false;
     // On relance l'animation à chaque nouvelle dépense
@@ -431,6 +526,7 @@
     const cats = Object.keys(parCat).sort((a, b) => parCat[b] - parCat[a]);
     const max = cats.length ? parCat[cats[0]] : 1;
     $('vide-mois').hidden = cats.length > 0;
+    $('astuce-suivi').innerHTML = cats.length ? astuce('suivi', 'Ici, tu vois <strong>où part ton argent</strong> ce mois-ci. Plus bas, touche un jour pour voir le détail.') : '';
     $('barres').innerHTML = cats.map(c =>
       '<li class="barre"><div class="barre-haut"><span>' + STYLE_CATEGORIE[c].emoji + ' ' + echapper(c) +
       '</span><strong>' + ecrireF(parCat[c]) + ' · ' + Math.round(parCat[c] * 100 / total) + ' %</strong></div>' +
@@ -594,9 +690,9 @@
     $('confirmation').hidden = true;
     $('consigne-essai').hidden = false;
     $('consigne-essai').innerHTML = Reconnaissance
-      ? '<strong>Essai :</strong> touche le micro et dis<br>« <strong>pain deux cents en liquide</strong> »'
+      ? '<strong>Essai :</strong> appuie sur le micro, <strong>garde le doigt</strong> et dis<br>« <strong>pain deux cents en liquide</strong> », puis relâche'
       : '<strong>Essai :</strong> écris « <strong>pain 200 en liquide</strong> » puis touche Enregistrer';
-    if (Reconnaissance) { modeVoix(); etatMicro('invite', 'Touche le micro'); } else modeTexte('');
+    if (Reconnaissance) { modeVoix(); etatMicro('invite', MSG_REPOS); } else modeTexte('');
   }
 
   function afficherResultatEssai(texte, r) {
@@ -630,24 +726,24 @@
     if ($('refaire-essai')) $('refaire-essai').addEventListener('click', () => { el.hidden = true; commencerEssai(); });
   }
 
-  /* ---------- Bulles d'aide (une seule fois chacune) ---------- */
+  /* ---------- Astuces intégrées (une seule fois chacune) ---------- */
+  // L'astuce est DANS l'élément qu'elle explique : elle bouge avec lui et ne peut
+  // pas se retrouver au mauvais endroit. « Compris » la fait disparaître pour toujours.
 
-  function montrerBulle(cle, cible, texte) {
-    reglages.bulles = reglages.bulles || {};
-    if (reglages.bulles[cle] || !cible || cible.offsetParent === null || modeEssai) return;
-    reglages.bulles[cle] = true; sauverReglages();
-    const b = $('bulle');
-    $('bulle-texte').textContent = texte;
-    b.hidden = false;
-    const r = cible.getBoundingClientRect();
-    const hauteur = b.offsetHeight;
-    // Sous l'élément s'il y a la place, sinon au-dessus
-    const dessous = r.bottom + hauteur + 110 < window.innerHeight;
-    b.classList.toggle('dessus', !dessous);
-    b.style.top = (window.scrollY + (dessous ? r.bottom + 12 : r.top - hauteur - 12)) + 'px';
-    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  function astuce(cle, html) {
+    if (modeEssai || (reglages.astuces && reglages.astuces[cle])) return '';
+    return '<div class="astuce-integree" data-astuce="' + cle + '"><span class="astuce-icone" aria-hidden="true">💡</span>' +
+      '<p>' + html + '</p><button class="astuce-ok" type="button">Compris</button></div>';
   }
-  function cacherBulle() { $('bulle').hidden = true; }
+
+  async function astuceVue(bouton) {
+    const bloc = bouton.closest('.astuce-integree');
+    reglages.astuces = reglages.astuces || {};
+    reglages.astuces[bloc.dataset.astuce] = true;
+    bloc.classList.add('disparait');
+    setTimeout(() => bloc.remove(), 250);
+    await sauverReglages();
+  }
 
   /* ---------- Rappel de copie : après 7 jours sans copie ---------- */
 
@@ -675,12 +771,7 @@
     document.querySelectorAll('.onglet').forEach(o => o.classList.toggle('actif', o.dataset.ecran === nom));
     if (nom === 'suivi') afficherSuivi(); else afficherJour();
     window.scrollTo({ top: 0 });
-    cacherBulle();
-    if (nom === 'suivi') {
-      afficherProche();
-      setTimeout(() => montrerBulle('suivi', $('barres').closest('.carte'),
-        'Ici, tu vois où part ton argent ce mois-ci. Touche un jour pour voir le détail.'), 700);
-    }
+    if (nom === 'suivi') afficherProche();
   }
   function rafraichir() { if (ecranActif === 'suivi') afficherSuivi(); else afficherJour(); }
 
@@ -708,7 +799,7 @@
       reglages.rappelRepousse = new Date().toISOString(); await sauverReglages();
     });
     $('bouton-aide').addEventListener('click', ouvrirAccueil);
-    $('bulle-ok').addEventListener('click', cacherBulle);
+    document.addEventListener('click', (e) => { const b = e.target.closest('.astuce-ok'); if (b) astuceVue(b); });
     document.querySelectorAll('.accueil-suivant').forEach(b => b.addEventListener('click', etapeSuivante));
     $('commencer-essai').addEventListener('click', commencerEssai);
     $('passer-essai').addEventListener('click', terminerAccueil);
@@ -728,7 +819,11 @@
     });
     // Quand elle recommence à écrire, on range la confirmation précédente
     $('texte').addEventListener('focus', () => { $('confirmation').hidden = true; });
-    $('bouton-micro').addEventListener('click', basculerEcoute);
+    const micro = $('bouton-micro');
+    micro.addEventListener('pointerdown', doigtPose);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => micro.addEventListener(t, doigtLeve));
+    micro.addEventListener('keydown', toucheClavier);
+    micro.addEventListener('contextmenu', e => e.preventDefault());   // pas de menu sur appui long
     $('lien-ecrire').addEventListener('click', () => modeTexte(''));
     $('lien-parler').addEventListener('click', modeVoix);
 

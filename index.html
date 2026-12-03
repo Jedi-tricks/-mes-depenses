@@ -47,11 +47,12 @@
         <p id="consigne-essai" class="consigne-essai" hidden></p>
 
         <div id="mode-voix" class="mode-voix">
-          <button id="bouton-micro" class="micro" type="button" aria-label="Touche pour parler">
+          <button id="bouton-micro" class="micro" type="button" aria-label="Appuie pour parler">
             <span class="onde onde-1"></span><span class="onde onde-2"></span><span class="onde onde-3"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
           </button>
-          <p id="micro-etat" class="micro-etat">Touche le micro et dis ta dépense</p>
+          <p id="micro-chrono" class="micro-chrono" aria-hidden="true"></p>
+          <p id="micro-etat" class="micro-etat">Appuie et garde le doigt sur le micro pendant que tu parles</p>
           <p id="transcription" class="transcription" hidden></p>
           <button id="lien-ecrire" class="lien" type="button"><span aria-hidden="true">⌨</span> Écrire plutôt</button>
         </div>
@@ -96,6 +97,7 @@
 
       <div class="carte">
         <h3>Par catégorie</h3>
+        <div id="astuce-suivi"></div>
         <ul id="barres" class="barres"></ul>
         <p id="vide-mois" class="vide" hidden>Aucune dépense ce mois-ci.</p>
       </div>
@@ -162,12 +164,6 @@
       <button id="commencer-essai" class="bouton bouton-principal" type="button">Faire l'essai</button>
       <button id="passer-essai" class="lien lien-centre" type="button">Passer</button>
     </div>
-  </div>
-
-  <!-- Bulle d'aide qui pointe vers un élément de l'écran -->
-  <div id="bulle" class="bulle" role="status" hidden>
-    <p id="bulle-texte"></p>
-    <button id="bulle-ok" class="bulle-ok" type="button">Compris</button>
   </div>
 
   <!-- Petit message temporaire -->
