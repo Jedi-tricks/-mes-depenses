@@ -75,7 +75,7 @@
       _famille: ['mtn', 'moov']
     },
     'Famille': {
-      'Aide et envois': ['aide', 'envoi', 'maman', 'papa', 'tantie', 'tonton', 'frere', 'soeur', 'parent',
+      'Aide et envois': ['aide', 'envoi', 'transfert', 'envoye a', 'envoyer a', 'envoi a', 'maman', 'papa', 'tantie', 'tonton', 'frere', 'soeur', 'parent',
         'belle famille', 'belle soeur', 'beau frere', 'cousin', 'cousine', 'mari', 'epoux', 'neveu', 'niece'],
       'Enfants et petits-enfants': ['enfant', 'fils', 'fille', 'petit fils', 'petite fille', 'petits enfants',
         'petit', 'bebe', 'couches'],
@@ -286,7 +286,8 @@
   // motsAppris : { "brochettes": "Nourriture › Repas dehors", "pain": "Nourriture", ... }
   // (les corrections faites dans l'app). Renvoie { famille, sous } ; sous peut être null.
   function trouverCategorie(texte, motsAppris) {
-    const phrase = nettoyer(texte);
+    // « orange money » est un moyen de paiement, pas des oranges du marché : on l'écrit « om »
+    const phrase = nettoyer(texte).replace(/(^| )orange money( |$)/g, '$1om$2');
     const scoresF = {}, premiereF = {}, scoresS = {};
     function ajouter(fam, sous, points, pos) {
       scoresF[fam] = (scoresF[fam] || 0) + points;
@@ -355,12 +356,14 @@
   // Les comptes d'où l'argent peut venir ou aller
   const COMPTES = ['Wave', 'Orange Money', 'Banque ou autre'];
 
-  // Renvoie 'depot', 'retrait' ou null.
+  // Renvoie 'depot', 'retrait', 'recu' ou null.
   // Quand elle retire 20 000 F de Wave, elle n'a rien dépensé : l'argent change de poche.
+  // « Mon fils m'a envoyé 20 000 » : c'est de l'argent reçu, pas une dépense non plus.
   function trouverMouvement(texte) {
     const t = ' ' + nettoyer(texte) + ' ';
     // « 500 de frais de retrait » : les frais, eux, sont une vraie dépense
     if (/ (frais|commission|commissions) /.test(t)) return null;
+    if (/ (recu|recue|recus|recues|j ai touche|m a envoye|m a envoyee|m ont envoye|m a donne|m a donnee|m ont donne|m a remis|m a rembourse|m a remboursee|m a transfere|m a fait un transfert) /.test(t)) return 'recu';
     if (/ (retrait|retraits|retire|retirer|retiree|retirees|retires) /.test(t)) return 'retrait';
     // « dépôt de pain » est une boulangerie, pas un dépôt d'argent
     if (/ (depot|depots|depose|deposer|deposee|deposes) /.test(t) &&
@@ -445,7 +448,11 @@
       type: 'depense'
     };
     const mvt = trouverMouvement(texte);
-    if (mvt) { r.type = mvt; r.compte = trouverCompte(texte); }
+    if (mvt) {
+      r.type = mvt; r.compte = trouverCompte(texte);
+      // De l'argent reçu peut arriver en liquide (pas un dépôt ni un retrait)
+      if (mvt === 'recu' && !r.compte && r.paiement === 'Liquide') r.compte = 'Liquide';
+    }
     return r;
   }
 
