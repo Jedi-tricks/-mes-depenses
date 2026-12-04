@@ -56,6 +56,9 @@ var CAS_DE_TEST = [
   ['oranges 1000 au marché',                    1000,  'Nourriture', 'Marché et courses', 'Non précisé'],
   ['courses Carrefour 23 400 carte',            23400, 'Nourriture', 'Marché et courses', 'Carte'],
   ['carte de recharge 1000',                    1000,  'Téléphone et internet', 'Unités et appels', 'Non précisé'],
+  ['transfert 5000 à Awa par orange money',     5000,  'Famille', 'Aide et envois', 'Orange Money'],
+  ["envoyé à Awa 5000 par OM",                  5000,  'Famille', 'Aide et envois', 'Orange Money'],
+  ['frais de transfert 500',                    500,   'Autre', 'Frais de transfert', 'Non précisé'],
   // --- Cas difficiles ---
   ['sachet de bonbons',                         null,  'Nourriture', 'Repas dehors', 'Non précisé'],
   ['quelque chose 700',                         700,   'Autre', null, 'Non précisé']

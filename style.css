@@ -235,6 +235,8 @@ textarea::placeholder { color: #857B6B; }
 .barre-fond { height: 12px; border-radius: 99px; background: var(--ivoire-fonce); overflow: hidden; }
 .barre-plein { height: 100%; border-radius: 99px; width: 0; transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 .paiement { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--bord); font-size: 16px; }
+.recu-ligne { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 0; font-size: 18px; color: var(--texte-doux, #4A514C); }
+.recu-ligne strong { color: var(--vert, #14463A); font-size: 20px; }
 .paiement:last-child { border-bottom: 0; }
 .jour {
   display: flex; justify-content: space-between; align-items: center; width: 100%;

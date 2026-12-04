@@ -36,7 +36,14 @@ const MULTIPLES = [
   ['recharge 1000 unités par wave',                 ['1000 depense Wave']],
   ['dépôt de pain 500',                             ['500 depense Non précisé']],
   ['retrait 50000 à la banque',                     ['50000 retrait Banque ou autre']],
-  ['frais de consultation 5000',                    ['5000 depense Non précisé']]
+  ['frais de consultation 5000',                    ['5000 depense Non précisé']],
+  // Argent reçu : ni une dépense, ni un dépôt
+  ["mon fils m'a envoyé 20000 sur wave",            ['20000 recu Wave']],
+  ["David m'a envoyé 50000",                        ['50000 recu null']],
+  ['tontine reçue 100000 en liquide',               ['100000 recu Liquide']],
+  ["j'ai reçu 15000 par orange money",              ['15000 recu Orange Money']],
+  ["j'ai envoyé 10000 à ma sœur par wave",          ['10000 depense Wave']],
+  ['pain 500 et ma fille m a donné 5000',           ['500 depense Non précisé', '5000 recu null']]
 ];
 let okMulti = 0;
 console.log('');

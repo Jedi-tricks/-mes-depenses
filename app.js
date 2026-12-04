@@ -24,11 +24,19 @@
     'Autre':                 { emoji: '✨', couleur: '#8A8174' }
   };
   const EMOJI_PAIEMENT = { 'Liquide': '💵', 'Wave': '🌊', 'Orange Money': '🟠', 'Carte': '💳', 'Non précisé': '❔' };
-  const EMOJI_COMPTE = { 'Wave': '🌊', 'Orange Money': '🟠', 'Banque ou autre': '🏦' };
-  const EMOJI_TYPE = { 'Dépôt': '⬇️', 'Retrait': '⬆️' };
-  const NOM_TYPE = { depot: 'Dépôt', retrait: 'Retrait', ajustement: 'Correction du solde' };
+  const EMOJI_COMPTE = { 'Liquide': '💵', 'Wave': '🌊', 'Orange Money': '🟠', 'Banque ou autre': '🏦' };
+  const EMOJI_TYPE = { 'Dépôt': '⬇️', 'Retrait': '⬆️', 'Argent reçu': '💰' };
+  const NOM_TYPE = { depot: 'Dépôt', retrait: 'Retrait', recu: 'Argent reçu', ajustement: 'Correction du solde' };
+  const TYPES_MOUVEMENT = ['Dépôt', 'Retrait', 'Argent reçu'];
+  const typeDepuisNom = (v) => ({ 'Dépôt': 'depot', 'Retrait': 'retrait', 'Argent reçu': 'recu' }[v]);
+  // L'argent reçu peut arriver en liquide ; un dépôt ou un retrait passe toujours par un compte
+  const comptesPour = (type) => type === 'recu' ? ['Liquide'].concat(Detection.COMPTES) : Detection.COMPTES;
   // Les comptes dont l'app estime le solde (pas le liquide : personne ne compte ses billets au franc près)
   const COMPTES_SUIVIS = ['Wave', 'Orange Money'];
+  // Interrupteur du suivi des soldes (décision du 2026-12-04) : éteint, l'app ne demande
+  // aucun solde, ne pose aucune vérification et cache la carte « Mes comptes ».
+  // Le code reste en place : on peut le rallumer en mettant true.
+  const SOLDES_ACTIFS = false;
 
   /* ---------- Petits outils ---------- */
 
@@ -41,7 +49,8 @@
   const libelleCat = (d) => d.categorie + (d.sousCategorie ? ' › ' + d.sousCategorie : '');
   // Un dépôt, un retrait ou une correction de solde n'est PAS une dépense : on ne le compte pas dans les totaux
   const estDepense = (d) => !d.type || d.type === 'depense';
-  const estMouvement = (d) => d.type === 'depot' || d.type === 'retrait';
+  // Un mouvement : dépôt, retrait ou argent reçu (affiché en gris, hors des totaux)
+  const estMouvement = (d) => d.type === 'depot' || d.type === 'retrait' || d.type === 'recu';
   const manque = (d, quoi) => (d.manque || []).indexOf(quoi) >= 0;
   const aCompleter = (d) => (d.manque || []).length > 0;
   function retirerManque(d, quoi) { d.manque = (d.manque || []).filter(m => m !== quoi); }
@@ -135,7 +144,7 @@
     if (estMouvement(d)) {
       // Un mouvement est affiché en gris : ce n'est pas une dépense
       return '<li><button class="ligne mouvement' + (nouvelle ? ' nouvelle' : '') + '" data-id="' + d.id + '" type="button">' +
-        '<span class="pastille pastille-mouvement" aria-hidden="true">⇄</span>' +
+        '<span class="pastille pastille-mouvement" aria-hidden="true">' + (d.type === 'recu' ? '+' : '⇄') + '</span>' +
         '<span class="ligne-milieu"><p class="ligne-texte">' + NOM_TYPE[d.type] + (d.compte ? ' · ' + echapper(d.compte) : '') + '</p>' +
         '<p class="ligne-infos">' + heure(d.date) + ' · pas une dépense' + (aCompleter(d) ? ' · <span class="a-completer">❔ à compléter</span>' : '') + '</p></span>' +
         '<span class="ligne-montant">' + ecrireF(d.montant) + '</span></button></li>';
@@ -188,6 +197,8 @@
   // Ce que la détection a compris -> la fiche qu'on garde sur le téléphone.
   // « manque » liste ce qu'il faudra lui demander (paiement, catégorie, compte).
   function versFiche(r) {
+    // L'argent reçu est facultatif : on ne pose aucune question dessus
+    if (r.type === 'recu') return { type: 'recu', texte: r.texte, montant: r.montant, compte: r.compte || null, manque: [] };
     if (r.type === 'depot' || r.type === 'retrait') {
       return { type: r.type, texte: r.texte, montant: r.montant, compte: r.compte || null, manque: r.compte ? [] : ['compte'] };
     }
@@ -255,11 +266,11 @@
       '</div>' +
       '<ul class="recap">' + recap.fiches.map((f, i) => {
         const mvt = estMouvement(f);
-        const quoi = mvt ? '<span class="pastille pastille-mouvement" aria-hidden="true">⇄</span><span class="recap-nom"><strong>' + NOM_TYPE[f.type] + '</strong><small>pas une dépense</small></span>'
+        const quoi = mvt ? '<span class="pastille pastille-mouvement" aria-hidden="true">' + (f.type === 'recu' ? '+' : '⇄') + '</span><span class="recap-nom"><strong>' + NOM_TYPE[f.type] + '</strong><small>pas une dépense</small></span>'
           : pastille(manque(f, 'categorie') ? 'Autre' : f.categorie) + '<span class="recap-nom"><strong>' +
             (manque(f, 'categorie') ? '❔ C\'est pour quoi ?' : echapper(f.sousCategorie || f.categorie)) + '</strong><small>« ' + echapper(f.texte) + ' »</small></span>';
         const qui = mvt
-          ? (manque(f, 'compte') ? '❔ Quel compte ?' : EMOJI_COMPTE[f.compte] + ' ' + echapper(f.compte))
+          ? (manque(f, 'compte') ? '❔ Quel compte ?' : f.compte ? EMOJI_COMPTE[f.compte] + ' ' + echapper(f.compte) : 'Compte ?')
           : (manque(f, 'paiement') ? '❔ Payé comment ?' : EMOJI_PAIEMENT[f.paiement] + ' ' + echapper(f.paiement));
         const champQui = mvt ? 'compte' : 'paiement';
         return '<li class="recap-ligne">' +
@@ -543,8 +554,8 @@
         '<button class="lien lien-centre" data-valeur="Non précisé" type="button">Je ne sais plus</button></div>';
     }
     return '<div class="question" data-question="compte"><p class="question-titre">' +
-      (d.type === 'retrait' ? 'Retiré d\'où ?' : 'Déposé sur quel compte ?') + '</p>' +
-      boutonsChoix(Detection.COMPTES, null, EMOJI_COMPTE) + '</div>';
+      (d.type === 'retrait' ? 'Retiré d\'où ?' : d.type === 'recu' ? 'Reçu comment ?' : 'Déposé sur quel compte ?') + '</p>' +
+      boutonsChoix(comptesPour(d.type), null, EMOJI_COMPTE) + '</div>';
   }
 
   function afficherConfirmation(d) {
@@ -555,13 +566,13 @@
     if (estMouvement(d)) {
       el.innerHTML =
         '<div class="conf-entete">' + coche +
-          '<div><p class="conf-titre">Noté comme ' + NOM_TYPE[d.type].toLowerCase() + '</p><p class="conf-sous">Ce n\'est pas une dépense : ton argent change juste de poche</p></div>' +
+          '<div><p class="conf-titre">Noté comme ' + NOM_TYPE[d.type].toLowerCase() + '</p><p class="conf-sous">' + (d.type === 'recu' ? 'Ça ne compte pas dans tes dépenses' : 'Ce n\'est pas une dépense : ton argent change juste de poche') + '</p></div>' +
           '<button class="conf-fermer" type="button" aria-label="Fermer">×</button>' +
         '</div>' +
         '<div class="puces">' + puceMontant +
           '<button class="puce" data-champ="type" type="button"><small>Type</small><strong>' + EMOJI_TYPE[NOM_TYPE[d.type]] + ' ' + NOM_TYPE[d.type] + '</strong></button>' +
           '<button class="puce' + (manque(d, 'compte') ? ' manque' : '') + '" data-champ="compte" type="button"><small>Compte</small><strong>' +
-            (d.compte ? EMOJI_COMPTE[d.compte] + ' ' + echapper(d.compte) : '❔ À préciser') + '</strong></button>' +
+            (d.compte ? EMOJI_COMPTE[d.compte] + ' ' + echapper(d.compte) : d.type === 'recu' ? 'Pas précisé' : '❔ À préciser') + '</strong></button>' +
         '</div>' + question +
         '<button class="lien lien-centre conf-convertir" type="button">C\'est une dépense, en fait</button>' +
         '<button class="conf-annuler" type="button">Annuler</button>';
@@ -666,13 +677,18 @@
     }
     if (champ === 'categorie') { choisirCategorie(d, apres); return; }
     if (champ === 'type') {
-      feuilleChoix('Dépôt ou retrait ?', d, ['Dépôt', 'Retrait'], NOM_TYPE[d.type], EMOJI_TYPE, async (v) => {
-        d.type = v === 'Dépôt' ? 'depot' : 'retrait'; await apres(d);
+      feuilleChoix('C\'est quoi ?', d, TYPES_MOUVEMENT, NOM_TYPE[d.type], EMOJI_TYPE, async (v) => {
+        d.type = typeDepuisNom(v);
+        // Le liquide n'est possible que pour de l'argent reçu ; l'argent reçu ne demande rien
+        if (d.type !== 'recu' && d.compte === 'Liquide') d.compte = null;
+        if (d.type === 'recu') retirerManque(d, 'compte');
+        else if (!d.compte && !manque(d, 'compte')) d.manque = (d.manque || []).concat('compte');
+        await apres(d);
       });
       return;
     }
     if (champ === 'compte') {
-      feuilleChoix('Quel compte ?', d, Detection.COMPTES, d.compte, EMOJI_COMPTE, async (v) => {
+      feuilleChoix('Quel compte ?', d, comptesPour(d.type), d.compte, EMOJI_COMPTE, async (v) => {
         d.compte = v; retirerManque(d, 'compte'); await apres(d);
       });
       return;
@@ -801,12 +817,12 @@
   function ouvrirModificationMouvement(d) {
     let type = d.type, compte = d.compte;
     ouvrirFeuille(
-      '<h3>Modifier le ' + NOM_TYPE[d.type].toLowerCase() + '</h3>' +
+      '<h3>' + (d.type === 'recu' ? 'Modifier l\'argent reçu' : 'Modifier le ' + NOM_TYPE[d.type].toLowerCase()) + '</h3>' +
       '<p class="sous">' + new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' à ' + heure(d.date) + ' · pas une dépense</p>' +
       '<label for="m-montant">Montant (F)</label>' +
       '<input id="m-montant" class="champ-montant" inputmode="numeric" pattern="[0-9]*" value="' + d.montant + '">' +
-      '<label>Type</label><div id="m-type">' + boutonsChoix(['Dépôt', 'Retrait'], NOM_TYPE[type], EMOJI_TYPE) + '</div>' +
-      '<label>Compte' + (manque(d, 'compte') ? ' <span class="a-completer">❔ à choisir</span>' : '') + '</label><div id="m-compte">' + boutonsChoix(Detection.COMPTES, compte, EMOJI_COMPTE) + '</div>' +
+      '<label>Type</label><div id="m-type">' + boutonsChoix(TYPES_MOUVEMENT, NOM_TYPE[type], EMOJI_TYPE) + '</div>' +
+      '<label>Compte' + (manque(d, 'compte') ? ' <span class="a-completer">❔ à choisir</span>' : '') + '</label><div id="m-compte">' + boutonsChoix(comptesPour('recu'), compte, EMOJI_COMPTE) + '</div>' +
       '<label for="m-texte">Ce que tu as dit</label><textarea id="m-texte" rows="2">' + echapper(d.texte) + '</textarea>' +
       '<div class="actions">' +
         '<button id="m-ok" class="bouton bouton-principal" type="button">Enregistrer les changements</button>' +
@@ -817,13 +833,15 @@
       $(idBloc).querySelectorAll('button').forEach(x => x.classList.remove('choisi'));
       b.classList.add('choisi'); setter(b.dataset.valeur);
     }));
-    choisir('m-type', v => { type = v === 'Dépôt' ? 'depot' : 'retrait'; });
+    choisir('m-type', v => { type = typeDepuisNom(v); });
     choisir('m-compte', v => { compte = v; });
     $('m-ok').addEventListener('click', async () => {
       const m = parseInt($('m-montant').value.replace(/\D/g, ''), 10);
       if (!m) { $('m-montant').focus(); return; }
+      // Le liquide n'est possible que pour de l'argent reçu
+      if (type !== 'recu' && compte === 'Liquide') compte = null;
       Object.assign(d, { montant: m, type: type, compte: compte, texte: $('m-texte').value.trim() || d.texte });
-      if (compte) retirerManque(d, 'compte');
+      if (compte || type === 'recu') retirerManque(d, 'compte');
       fermerFeuille();
       await miseAJour(d);
       toast('Modification enregistrée');
@@ -905,6 +923,7 @@
   }
 
   function proposerVerification(fiches) {
+    if (!SOLDES_ACTIFS) return;
     if (modeEssai || (verif && !$('carte-compte').hidden)) return;
     const v = verificationAFaire(fiches || []);
     if (!v) return;
@@ -1024,6 +1043,8 @@
 
   // La carte « Mes comptes » de l'écran Suivi
   function afficherComptes() {
+    $('comptes').closest('.carte').hidden = !SOLDES_ACTIFS;
+    if (!SOLDES_ACTIFS) return;
     $('comptes').innerHTML = COMPTES_SUIVIS.map(c => {
       const info = suivi(c);
       if (!info) {
@@ -1114,6 +1135,12 @@
       return '<li><button class="jour" data-jour="' + cle + '" type="button"><span><span class="nom-jour">' + jour + '</span><small>' + l.length + (l.length > 1 ? ' dépenses' : ' dépense') + '</small></span><strong>' +
         ecrireF(l.reduce((s, d) => s + d.montant, 0)) + ' ›</strong></button></li>';
     }).join('') || '<li class="vide">—</li>';
+
+    // L'argent reçu du mois, à part : il ne compte pas dans les dépenses
+    const recus = depenses.filter(d => { const t = new Date(d.date); return d.type === 'recu' && t >= debut && t < fin; });
+    $('carte-recu').hidden = recus.length === 0;
+    $('recu-total').textContent = ecrireF(recus.reduce((s, d) => s + d.montant, 0));
+    $('recu-nombre').textContent = recus.length + ' fois';
 
     afficherACompleter();
     afficherComptes();
